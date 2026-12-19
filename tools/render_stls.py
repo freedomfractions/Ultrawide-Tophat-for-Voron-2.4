@@ -2,7 +2,7 @@
 
 Usage: python tools/render_stls.py <STL folder> [output folder]
 
-<STL folder> is the unzipped Printables download (subfolders Shared, 350, 300).
+<STL folder> is the unzipped Printables download (shared files at the top, subfolders 350 and 300).
 Output defaults to images/.
 """
 import glob, os, struct
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     src = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else "images"
     os.makedirs(os.path.join(out, "parts"), exist_ok=True)
-    shared = sorted(glob.glob(os.path.join(src, "Shared", "*.stl")))
+    shared = sorted(glob.glob(os.path.join(src, "*.stl")) + glob.glob(os.path.join(src, "Shared", "*.stl")))
     allp = list(shared)
     for size in ("350", "300"):
         own = sorted(glob.glob(os.path.join(src, size, "*.stl"))); allp += own
