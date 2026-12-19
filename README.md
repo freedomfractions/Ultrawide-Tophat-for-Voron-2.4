@@ -2,7 +2,7 @@
 
 A printed tophat for the **Voron 2.4** that holds a **Waveshare 11.9" ultrawide touchscreen (1480 x 320)** in the front wall.
 
-![The dashboard on the tophat's screen through a print: warming up, first layer, printing, finished](images/tophat-01-print-cycle.gif)
+![The dashboard through a real print, time-lapse: idle, warming up, first layer, printing](images/live-01-print-cycle-timelapse.gif)
 
 > Photo of the assembled tophat on the printer: coming soon.
 
@@ -43,10 +43,10 @@ The screen runs a touch dashboard for Klipper, which is in this repo under [`das
 
 | | |
 |---|---|
-| ![Loading a lane: the filament path](images/tophat-02-filament-change.gif) | ![An AFC problem mid-print, paused, then resumed](images/tophat-03-afc-problem.gif) |
-| Filament change: the path from lane to toolhead | A problem mid-print: the cards switch to what you need |
+| ![Loading lane 1: the filament path and the purge on the nozzle camera](images/live-02-lane-load.gif) | ![First layer: Z offset, flow and speed beside a big camera picture](images/live-03-first-layer.gif) |
+| Loading a lane: the filament path, live | First layer: tune it while you watch it |
 
-These are the dashboard's demo mode, filled with real data from the 350 build (spools, files, cameras), shown in a render of the bezel.
+Recorded from the real dashboard during a print on the 350 build (sped up), shown in a render of the bezel.
 
 To install it on the board that drives the screen:
 
