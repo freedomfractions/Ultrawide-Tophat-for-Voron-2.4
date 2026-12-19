@@ -20,7 +20,7 @@ function flowDraw() {
     e.style.strokeDashoffset = -FLOW.at;
     e.style.opacity = on * 0.6;
   }
-  const d = ((settings || {}).extruder || {}).filament_diameter || 1.75,
+  const d = filamentWidth(),
     n = document.querySelector('.flow .rate');
   if (n) {
     const x = on > 0.2 ? `${Math.max(0, (FLOW.v * Math.PI * d * d) / 4).toFixed(1)} mm³/s` : '';
@@ -91,6 +91,7 @@ const tripGo = () => {
 };
 
 const PATH_MIN = 1040; // card width from which the path is shown
+const PATH_LANES = 4; // lanes of one unit that fit in the path
 
 const laneFull = x => esc(laneName(x) + (toolsOf(x).length ? ` (${toolsOf(x).join(', ')})` : '')),
   pathTell = () => Trip.tell(id => laneFull(lanes().find(x => x.id == id) || { id }));

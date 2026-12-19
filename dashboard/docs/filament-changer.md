@@ -116,8 +116,11 @@ eject: none
 
 `none` removes the button. These are locked during a print.
 
-## More than one unit
+## More lanes, or more than one unit
 
 ![Two AFC units](images/two-afc-units.png)
 
-With more than five lanes, the card becomes a list. The filament path shows one unit at a time, the one with the lane you picked.
+The filament path has room for four lanes per unit.
+
+- **Several units of up to four lanes each:** the path shows one unit at a time, the one with the lane you picked. **Next unit** switches to the next one.
+- **A unit with more than four lanes:** there is no filament path. The card shows the lanes as buttons, or as a list when there are more than five, and Load, Unload and Eject work the same.

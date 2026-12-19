@@ -51,7 +51,11 @@ The installer asks for the printer's address, which way to turn the picture, and
 
 ## How far it has been tested
 
-On one printer (Voron 2.4 with a Box Turtle), one screen (Waveshare 11.9", 1480x320) and one screen board (Raspberry Pi 3 with Raspberry Pi OS Trixie, with and without a desktop). Other printers have only been tried with the pretend ones in the demo. If yours works, or doesn't, please open an issue.
+On one printer (Voron 2.4 with a Box Turtle) and one screen (Waveshare 11.9", 1480x320), driven by a Raspberry Pi 3 (Raspberry Pi OS Trixie, with and without a desktop) and by the printer's own Raspberry Pi 4 (Bullseye). Other printers have only been tried with the pretend ones in the demo. If yours works, or doesn't, please open an issue.
+
+**Filament changers:** the filament path drawing fits four lanes per unit. A unit with more lanes still works, but shows a plain lane list instead. See [Filament changer](docs/filament-changer.md#more-lanes-or-more-than-one-unit).
+
+**Printers with more than one tool** (toolchangers, IDEX, several extruders) are not tested on real hardware yet. What should work: a temperature for every nozzle, AFC lanes that feed different extruders, and the Tune card following the nozzle in use. What's missing: a button to pick a tool (use your macros or the console), and more than one part fan. See [Troubleshooting](docs/troubleshooting.md#a-printer-with-more-than-one-tool).
 
 ## Credits
 

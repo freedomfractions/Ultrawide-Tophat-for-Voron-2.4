@@ -1855,6 +1855,16 @@ try {
         await log()
       );
       await look('expanded-tune');
+      await ev(
+        `printer.push({extruder1:{pressure_advance:0.05},toolhead:{extruder:'extruder1'}});paint()`
+      );
+      await sleep(200);
+      ok(
+        'tune: follows the nozzle in use',
+        await ev(`card('tune').textContent.includes('0.050')`),
+        await ev(`card('tune').textContent`)
+      );
+      await ev(`printer.push({toolhead:{extruder:'extruder'}});paint()`);
       await L(['macros'], ['macros']);
       ok(
         'macros: every group at once',
@@ -1891,6 +1901,15 @@ try {
       await tap('.card[data-k=move] .mspot .go');
       await sleep(200);
       ok('move: Go there', (await log()).includes(`G1 X${sp[0]} Y${sp[1]} F6000`), await log());
+      await ev(
+        `printer.push({toolhead:{axis_minimum:[-120,-120,0,0],axis_maximum:[120,120,300,0]}})`
+      );
+      ok(
+        "move: the bed size comes from Klipper's axis limits",
+        (await ev('JSON.stringify(bedBox())')) == '[-120,120,-120,120]',
+        await ev('JSON.stringify(bedBox())')
+      );
+      await ev(`printer.push({toolhead:{axis_minimum:[0,0,-5,0],axis_maximum:[350,350,310,0]}})`);
       await look('expanded-move');
       await ev(`apply('Printing')`);
       await tap('[data-setup]');

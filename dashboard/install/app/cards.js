@@ -407,7 +407,7 @@ function printBig() {
         ? `${(p.filament_used / 1000).toFixed(1)} m`
         : '–';
   const mr = klipperStatus.motion_report || {},
-    dia = +((settings.extruder || {}).filament_diameter || 1.75),
+    dia = filamentWidth(),
     flow = ((mr.live_extruder_velocity || 0) * Math.PI * dia * dia) / 4;
   const fact = (n, v) => `<div><small>${n}</small><b>${v}</b></div>`,
     left_ = context == 'heating' ? 'Getting ready' : hoursMinutes(left);
@@ -452,9 +452,20 @@ function printBig() {
     `</div><div class="col objs">${list}</div></div>`
   );
 }
+// The nozzle in use. On a printer with more than one, SET_PRESSURE_ADVANCE and the flow both go by this one.
+const activeExtruder = () => (klipperStatus.toolhead || {}).extruder || 'extruder';
+const filamentWidth = () => {
+  const s = settings || {};
+  return +(s[activeExtruder()] || s.extruder || {}).filament_diameter || 1.75;
+};
 // The bed seen from above. A tap picks a spot, Go there moves the toolhead to it.
 let spot = null;
+// Klipper's own axis limits work for every kind of printer. stepper_x and stepper_y are only there on some.
 const bedBox = () => {
+  const t = klipperStatus.toolhead || {},
+    lo = t.axis_minimum || [],
+    hi = t.axis_maximum || [];
+  if (+hi[0] > +lo[0] && +hi[1] > +lo[1]) return [+lo[0], +hi[0], +lo[1], +hi[1]];
   const sx = settings.stepper_x || {},
     sy = settings.stepper_y || {};
   return [
@@ -505,9 +516,9 @@ function moveBig(j, big) {
 // Tune with room: also pressure advance and the speed limits, which the print file may set again by itself.
 function tuneBig(rows) {
   const t = klipperStatus.toolhead || {},
-    e = klipperStatus.extruder || {},
+    e = klipperStatus[activeExtruder()] || klipperStatus.extruder || {},
     cfg = settings.printer || {},
-    ce = settings.extruder || {},
+    ce = settings[activeExtruder()] || settings.extruder || {},
     n = v => (v == null ? '–' : +v),
     pa = +(e.pressure_advance || 0);
   const r = (name, v, dn, up, sub) =>
@@ -599,10 +610,11 @@ const CARD_VIEWS = {
     if (!l.some(x => x.id == pick)) pick = (l.find(x => x.tool_loaded) || l[0]).id;
     const c = l.find(x => x.id == pick),
       any = l.find(x => x.tool_loaded);
-    // Several units: the path shows one at a time, the one with the picked lane.
+    // The path has room for four lanes. Several units: it shows one at a time, the one with the picked lane.
+    // A unit with more than four lanes gets the plain lanes instead.
     const units = [...new Set(l.map(x => x.hub || ''))],
-      mine = l.length > 5 ? l.filter(x => (x.hub || '') == (c.hub || '')) : l;
-    if (width >= PATH_MIN && mine.length <= 5)
+      mine = l.length > PATH_LANES ? l.filter(x => (x.hub || '') == (c.hub || '')) : l;
+    if (width >= PATH_MIN && mine.length <= PATH_LANES)
       return afcPath(
         mine,
         c,

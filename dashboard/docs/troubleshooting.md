@@ -115,6 +115,17 @@ The screen was installed as look-only. To change that: `install.sh --yes --contr
 
 That is on purpose, because a macro can move the toolhead into your print. [How to allow one.](recipes.md#macros)
 
+### A printer with more than one tool
+
+This hasn't been tried on a real toolchanger or IDEX printer yet.
+
+- **Temperatures:** each nozzle gets its own line, called Nozzle, Nozzle 2 and so on. Rename them in `[sensor ...]`.
+- **Picking a tool:** there is no tool button. `T0`, `T1` and the like are left out of the macro lists on purpose, so a tap can't swap tools by accident. Put them in a group of your own with `[macro_group ...]`, or type them in the console.
+- **Part fan:** only one. Set it with `part_fan:` under `[tune]`.
+- **Tune card:** pressure advance and the flow figure follow the nozzle Klipper says is in use.
+
+If something on your printer looks wrong, please open an issue and say which kind of printer it is.
+
 ## Reading the logs
 
 On the screen's board:
