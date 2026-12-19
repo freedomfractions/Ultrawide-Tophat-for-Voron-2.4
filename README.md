@@ -117,6 +117,7 @@ Sizes are from the CAD. Anything marked **TBD** hasn't been checked yet. Count i
 - **Material:** ABS (or ASA).
 - **Nozzle:** 0.4 mm. Walls are designed in multiples of 0.4 mm, with at least 1.2 mm (3 lines) behind every screw.
 - **Suggested settings:** Voron's standard settings: 0.2 mm layers, 4 walls, 5 top and bottom layers, 40 % infill. **TBD:** confirm.
+- **Supports:** normal supports, everywhere. Support inside the cable channels can be hard to clean out. You might get away without it there (untested).
 - The ring parts are long (up to 300 mm) and must line up end to end. Calibrate shrinkage for your filament first.
 - **Bed size:** the 350 profiles, `Screen_Frame` and `Screen_Bezel` are 300 mm long. On a 300 bed, print `Screen_Frame` and `Screen_Bezel` diagonally. The 300 profiles are 250 mm long.
 
