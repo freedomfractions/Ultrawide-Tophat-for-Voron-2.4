@@ -20,22 +20,42 @@ Each guide is complete on its own: what to print, what to buy, and how to put it
 
 ## Bill of materials
 
-The size guides cover what each part is for and how it goes together.
+Counts are the same for both sizes unless a column says otherwise. The size guides break them down part by part.
+
+### Printed
+
+| Item | 350 | 300 |
+|---|---|---|
+| Printed parts ([Printables](PRINTABLES_URL_TBD)) | 26 | 28 |
+
+### Display and cables
+
+| Item | Qty | Notes |
+|---|---|---|
+| Waveshare 11.9" capacitive touch HDMI LCD (1480 x 320) | 1 | |
+| HDMI 90° adapter | 1 | The display's HDMI port faces up into the frame |
+| HDMI extension cable, 6 ft | 1 | Display to your board (a Pi 4 needs a micro-HDMI end) |
+| Micro-USB cable, 6 ft | 1 | Touch and power from the display |
+| USB-A extension cable, 6 ft | 1 | Reaches your board from the back corner |
+
+### Fasteners
+
+| Item | Qty | Used for |
+|---|---|---|
+| M3 heat-set insert (Voron standard, M3x5x4) | 20 | 9 joints, 8 glass clips, 3 hood |
+| M3 x 8 socket head cap screw | 45 | 20 into the inserts, 25 into the T-nuts |
+| M3 hammer-head T-nut (2020) | 25 | Holds the ring to the inside slot of the top extrusions |
+| M2.5 x 6 socket head cap screw | 4 | Display board to Screen Frame |
+| M2 x 10 countersunk self-tapping screw | 8 | Bezel to Screen Frame (head 4.2 mm or smaller) |
+| M3 x 10 or longer (optional) | 1 | Jack screw to lift a bowtie key out |
+
+### Panel, sealing and Bowden
 
 | Item | 350 | 300 | Notes |
 |---|---|---|---|
-| Printed parts ([Printables](PRINTABLES_URL_TBD)) | 26 | 28 | See the print list in each guide |
-| Waveshare 11.9" capacitive touch HDMI LCD (1480 x 320) | 1 | 1 | |
 | Top panel, 3 mm acrylic | 484 x 484 mm | 434 x 434 mm | |
 | Foam ring, 6 mm | 1 | 1 | Under the top panel |
-| U-shaped (180°) HDMI adapter | 1 | 1 | Match the plug to your board |
-| U-shaped (180°) micro-USB adapter | 1 | 1 | |
 | PC4-M10 push fitting | 1 | 1 | Bowden pass-through |
-| M3 heat-set inserts | TBD | TBD | 4.6 mm hole, 5 mm deep |
-| M3 x 8 socket head cap screws | TBD | TBD | Joints, 8 glass clips, 3 hood |
-| M3 screws + hammer-head T-nuts | TBD | TBD | Into the top extrusions; screw length TBD |
-| M2.5 x 6 socket head cap screws | 4 | 4 | Display board |
-| M2 x 10 countersunk self-tapping screws | 8 | 8 | Bezel; head 4.2 mm or smaller |
 
 ## The dashboard
 
