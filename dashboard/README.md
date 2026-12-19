@@ -53,6 +53,10 @@ The installer asks for the printer's address, which way to turn the picture, and
 
 On one printer (Voron 2.4 with a Box Turtle), one screen (Waveshare 11.9", 1480x320) and one screen board (Raspberry Pi 3 with Raspberry Pi OS Trixie, with and without a desktop). Other printers have only been tried with the pretend ones in the demo. If yours works, or doesn't, please open an issue.
 
+## Credits
+
+The background pictures were rendered for this project, so they come under the same license as the code.
+
 ## License
 
 GPL-3.0, the same as Klipper and AFC. See [LICENSE](../LICENSE).
