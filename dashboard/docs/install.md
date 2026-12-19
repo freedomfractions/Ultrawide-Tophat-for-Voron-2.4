@@ -24,7 +24,7 @@ Log in on the board with the screen, as your normal user, not root:
 
 ```bash
 sudo apt install git
-git clone https://github.com/freedomfractions/Voron-Ultrawide-Tophat.git ~/voron-ultrawide
+git clone https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4.git ~/voron-ultrawide
 ~/voron-ultrawide/dashboard/install/install.sh
 ```
 

@@ -4,7 +4,7 @@
 
 A dashboard for a wide touchscreen on any Klipper printer. It draws straight to the screen, so the board needs no desktop.
 
-It was made for the [Voron Ultrawide Tophat](../README.md), a printed top that holds a Waveshare 11.9" screen, but it works without it.
+It was made for the [Ultrawide Tophat for Voron 2.4](../README.md), a printed top that holds a Waveshare 11.9" screen, but it works without it.
 
 ## What the dashboard does
 
@@ -27,7 +27,7 @@ On the board with the screen:
 
 ```bash
 sudo apt install git
-git clone https://github.com/freedomfractions/Voron-Ultrawide-Tophat.git ~/voron-ultrawide
+git clone https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4.git ~/voron-ultrawide
 ~/voron-ultrawide/dashboard/install/install.sh
 ```
 

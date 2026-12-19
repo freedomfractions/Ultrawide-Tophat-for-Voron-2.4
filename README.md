@@ -1,4 +1,4 @@
-# Voron Ultrawide Tophat
+# Ultrawide Tophat for Voron 2.4
 
 A printed tophat for the **Voron 2.4** that holds a **Waveshare 11.9" ultrawide touchscreen (1480 x 320)** in the front wall.
 
@@ -71,7 +71,7 @@ Recorded from the real dashboard during a print on the 350 build (sped up), show
 To install it on the board that drives the screen:
 
 ```bash
-git clone https://github.com/freedomfractions/Voron-Ultrawide-Tophat.git ~/voron-ultrawide
+git clone https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4.git ~/voron-ultrawide
 ~/voron-ultrawide/dashboard/install/install.sh
 ```
 
