@@ -4,7 +4,7 @@ A printed tophat for the **Voron 2.4** that holds a **Waveshare 11.9" ultrawide 
 
 ![The dashboard through a real print, time-lapse: idle, warming up, first layer, printing](images/live-01-print-cycle-timelapse.gif)
 
-> Photo of the assembled tophat on the printer: coming soon.
+<img src="images/tophat-photo-350.jpg" alt="The tophat on a Voron 2.4 350, under a Box Turtle, with the dashboard on the screen" width="480">
 
 ## Pick your size
 
