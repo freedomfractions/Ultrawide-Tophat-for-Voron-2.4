@@ -299,7 +299,9 @@ window.DEMO = (() => {
       if (m == 'server.webcams.list') return { webcams: D.webcams };
       if (m == 'server.spoolman.status') return { spoolman_connected: true };
       if (m == 'machine.update.status')
-        return { version_info: { 'voron-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } } };
+        return {
+          version_info: { 'ultrawide-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } },
+        };
       if (m == 'server.database.get_item') {
         if (!D.macros) throw new Error('not found');
         return { value: D.macros };

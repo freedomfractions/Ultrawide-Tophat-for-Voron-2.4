@@ -69,7 +69,7 @@ const ev = async x => {
 const open = async hash => {
   await cmd('Page.navigate', { url: 'about:blank' });
   await cmd('Page.navigate', {
-    url: pathToFileURL(path.resolve(here, '../demo/voron-dash-demo.html')).href + hash,
+    url: pathToFileURL(path.resolve(here, '../demo/ultrawide-dash-demo.html')).href + hash,
   });
   await sleep(2500);
   await ev(

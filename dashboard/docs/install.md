@@ -99,8 +99,10 @@ Otherwise, on the screen's board:
 
 ```bash
 cd ~/voron-ultrawide && git pull
-sudo systemctl restart voron-dash voron-dash-screen
+sudo systemctl restart ultrawide-dash
 ```
+
+The screen restarts along with it.
 
 ## Remove
 
@@ -108,14 +110,14 @@ sudo systemctl restart voron-dash voron-dash-screen
 ~/voron-ultrawide/dashboard/install/uninstall.sh
 ```
 
-This brings back the desktop, KlipperScreen and the normal startup text. Your settings stay: `~/.config/voron-dash` on this board and `dashboard.conf` on the printer. At the end it tells you how to remove the rest.
+This brings back the desktop, KlipperScreen and the normal startup text. Your settings stay: `~/.config/ultrawide-dash` on this board and `dashboard.conf` on the printer. At the end it tells you how to remove the rest.
 
 ## What it changes on your board
 
-- Two services: `voron-dash` (hands out the page) and `voron-dash-screen` (the screen).
-- A rule that turns the touch: `/etc/udev/rules.d/99-voron-dash-touch.rules`.
+- Two services: `ultrawide-dash` (hands out the page) and `ultrawide-dash-screen` (the screen).
+- A rule that turns the touch: `/etc/udev/rules.d/99-ultrawide-dash-touch.rules`.
 - The board starts without a desktop.
-- If you agreed: two settings at the end of the boot line, and an update section in `moonraker.conf`. A copy of `moonraker.conf` is kept as `moonraker.conf.before-voron-dash`.
+- If you agreed: two settings at the end of the boot line, and an update section in `moonraker.conf`. A copy of `moonraker.conf` is kept as `moonraker.conf.before-ultrawide-dash`.
 - A few packages, mainly the browser `cog`.
 
 The page itself can only be opened on the board, not from the network.

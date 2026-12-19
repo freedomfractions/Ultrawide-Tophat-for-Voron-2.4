@@ -248,14 +248,14 @@ The variable remembers whether it is on, which also works for things Klipper doe
 
 ## Two screens
 
-Each screen can have its own settings. On the second screen's board, in `~/.config/voron-dash/screen.conf`:
+Each screen can have its own settings. On the second screen's board, in `~/.config/ultrawide-dash/screen.conf`:
 
 ```ini
 [screen]
 settings_file: dashboard-2.conf
 ```
 
-Restart it with `sudo systemctl restart voron-dash voron-dash-screen`. Then create the file from that screen: Setup, **About**.
+Restart it with `sudo systemctl restart ultrawide-dash ultrawide-dash-screen`. Then create the file from that screen: Setup, **About**.
 
 With the same `settings_file`, two screens always show the same settings.
 

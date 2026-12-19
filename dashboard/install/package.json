@@ -1,5 +1,5 @@
 {
-  "name": "voron-dash",
+  "name": "ultrawide-dash",
   "private": true,
   "description": "Touchscreen dashboard for Klipper printers. The page itself needs no build and no packages; this file only lists the checks.",
   "scripts": {

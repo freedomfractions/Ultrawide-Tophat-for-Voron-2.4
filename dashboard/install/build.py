@@ -1,4 +1,4 @@
-"""Builds the one-file demo (demo/voron-dash-demo.html). The app itself needs no building."""
+"""Builds the one-file demo (demo/ultrawide-dash-demo.html). The app itself needs no building."""
 import base64, json, pathlib, re
 
 R = pathlib.Path(__file__).parent
@@ -21,5 +21,5 @@ if (R / 'demo/data.json').exists():
     out.append('<script>' + rd('demo/panel.js') + '</script>')
     h = re.sub(r'<script src=.*</script>', lambda m: '\n'.join(out), h, flags=re.S)
     h = h.replace('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- Made by build.py from app/ and demo/. Change those and build again; edits here are lost. -->', 1)
-    wr('demo/voron-dash-demo.html', h)
+    wr('demo/ultrawide-dash-demo.html', h)
     print('demo', len(h) // 1024, 'KB')

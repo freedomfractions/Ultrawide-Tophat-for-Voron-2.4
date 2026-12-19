@@ -33,7 +33,7 @@ git clone https://github.com/freedomfractions/Voron-Ultrawide-Tophat.git ~/voron
 
 The installer asks for the printer's address, which way to turn the picture, and whether the screen may control the printer. The screen asks the rest.
 
-**Want to see it first?** Download [`install/demo/voron-dash-demo.html`](install/demo/voron-dash-demo.html) and open it in a browser. It has a pretend printer and needs no hardware.
+**Want to see it first?** Download [`install/demo/ultrawide-dash-demo.html`](install/demo/ultrawide-dash-demo.html) and open it in a browser. It has a pretend printer and needs no hardware.
 
 ## Guides
 

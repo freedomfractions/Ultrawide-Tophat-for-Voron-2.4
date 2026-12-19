@@ -17,5 +17,5 @@ xinput list --id-only | while read -r i; do
 done
 G=$(xrandr | awk -v o="$X" '$1==o{for(i=3;i<=NF;i++)if($i~/^[0-9]+x[0-9]+\+/){split($i,a,"+");print a[1];exit}}')
 exec "$B" --kiosk --ozone-platform=x11 --window-position=0,0 --window-size="$(echo "${G:-1480x320}" | tr x ,)" \
- --user-data-dir="$HOME/.config/voron-dash/browser" --touch-events=enabled --disable-pinch --no-first-run --no-default-browser-check \
+ --user-data-dir="$HOME/.config/ultrawide-dash/browser" --touch-events=enabled --disable-pinch --no-first-run --no-default-browser-check \
  --noerrdialogs --disable-session-crashed-bubble --password-store=basic --disable-features=Translate --check-for-update-interval=31536000 "$U"

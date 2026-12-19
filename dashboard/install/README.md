@@ -18,4 +18,4 @@ This folder is everything the screen's board needs.
 | [Examples](examples/README.md) | Complete settings files |
 | [For developers](../docs/developers.md) | How it is built and tested |
 
-`demo/voron-dash-demo.html` shows the whole screen in a browser, with a pretend printer.
+`demo/ultrawide-dash-demo.html` shows the whole screen in a browser, with a pretend printer.

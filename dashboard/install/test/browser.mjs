@@ -77,7 +77,7 @@ await cmd('Emulation.setDeviceMetricsOverride', {
   mobile: false,
 });
 await cmd('Page.navigate', {
-  url: live || pathToFileURL(path.resolve('demo/voron-dash-demo.html')).href,
+  url: live || pathToFileURL(path.resolve('demo/ultrawide-dash-demo.html')).href,
 });
 await sleep(live ? 5000 : 1500);
 const box = async s =>
@@ -1518,7 +1518,7 @@ try {
       // a new printer: the guide offers itself, but not during a print
       await cmd('Page.navigate', { url: 'about:blank' });
       await cmd('Page.navigate', {
-        url: pathToFileURL(path.resolve('demo/voron-dash-demo.html')).href + '#basic',
+        url: pathToFileURL(path.resolve('demo/ultrawide-dash-demo.html')).href + '#basic',
       });
       await sleep(2200);
       ok('guide: not while printing', !(await box('#pop [data-go]')));
@@ -1755,7 +1755,7 @@ try {
     {
       await cmd('Page.navigate', { url: 'about:blank' });
       await cmd('Page.navigate', {
-        url: pathToFileURL(path.resolve('demo/voron-dash-demo.html')).href,
+        url: pathToFileURL(path.resolve('demo/ultrawide-dash-demo.html')).href,
       });
       await sleep(1800);
       await ev('offered=true');
@@ -1944,7 +1944,7 @@ try {
     })) {
       await cmd('Page.navigate', { url: 'about:blank' });
       await cmd('Page.navigate', {
-        url: pathToFileURL(path.resolve('demo/voron-dash-demo.html')).href + '#' + kind,
+        url: pathToFileURL(path.resolve('demo/ultrawide-dash-demo.html')).href + '#' + kind,
       });
       await sleep(1800);
       await ev('offered=true');

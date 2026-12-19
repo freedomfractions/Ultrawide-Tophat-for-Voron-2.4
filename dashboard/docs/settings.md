@@ -5,7 +5,7 @@ There are two files:
 | File | Where | What is in it |
 |---|---|---|
 | **`dashboard.conf`** | On the printer, next to `printer.cfg` | What the cards show. Almost everything. |
-| **`screen.conf`** | On the screen's board, in `~/.config/voron-dash/` | This screen only: printer address, control or look-only. [See below.](#screenconf) |
+| **`screen.conf`** | On the screen's board, in `~/.config/ultrawide-dash/` | This screen only: printer address, control or look-only. [See below.](#screenconf) |
 
 Until `dashboard.conf` exists, the screen uses what it finds on the printer. To create it, go through the [setup guide](screen.md#the-setup-guide), or tap Setup, **About**, **Create the file now**. You get a complete file with your own sensors, lights and commands in it, which is the best place to start.
 
@@ -366,7 +366,7 @@ More examples in [Recipes](recipes.md#lights).
 
 ## screen.conf
 
-On the screen's board: `~/.config/voron-dash/screen.conf`. The installer writes it.
+On the screen's board: `~/.config/ultrawide-dash/screen.conf`. The installer writes it.
 
 | Option | Values | Without it | What it does |
 |---|---|---|---|
@@ -383,5 +383,5 @@ On the screen's board: `~/.config/voron-dash/screen.conf`. The installer writes 
 After a change:
 
 ```bash
-sudo systemctl restart voron-dash voron-dash-screen
+sudo systemctl restart ultrawide-dash ultrawide-dash-screen
 ```

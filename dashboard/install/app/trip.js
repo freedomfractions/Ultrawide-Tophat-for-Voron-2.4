@@ -7,7 +7,11 @@ const Trip = (() => {
   const low = s => String(s).toLowerCase(),
     mem = (() => {
       try {
-        return JSON.parse(localStorage.getItem('voron-dash.gears')) || {};
+        return (
+          JSON.parse(
+            localStorage.getItem('ultrawide-dash.gears') || localStorage.getItem('voron-dash.gears')
+          ) || {}
+        );
       } catch {
         return {};
       }
@@ -179,7 +183,7 @@ const Trip = (() => {
         if (g > 0.2 && g < 15) {
           mem[x.extruder] = +g.toFixed(2);
           try {
-            localStorage.setItem('voron-dash.gears', JSON.stringify(mem));
+            localStorage.setItem('ultrawide-dash.gears', JSON.stringify(mem));
           } catch {
             // storage full or switched off: the estimate is just not remembered
           }

@@ -2,12 +2,19 @@
 # The part of install.sh that needs root. Remembers what it changes in $ST, for uninstall.sh.
 set -e
 [ "$(id -u)" = 0 ] && [ -n "$D$C$U" ] || { echo "This is started by install.sh"; exit 1; }
+# Earlier versions were called voron-dash: their services go, and what they remembered moves over.
+if [ -e /etc/systemd/system/voron-dash.service ] || [ -e /etc/systemd/system/voron-dash-screen.service ]; then
+ systemctl disable --now voron-dash-screen voron-dash >/dev/null 2>&1 || true
+ rm -f /etc/systemd/system/voron-dash.service /etc/systemd/system/voron-dash-screen.service /etc/udev/rules.d/99-voron-dash-touch.rules
+fi
+[ -d /var/lib/voron-dash ] && [ ! -e "$ST" ] && mv /var/lib/voron-dash "$ST"
+W=/etc/X11/Xwrapper.config; [ -f $W.before-voron-dash ] && [ ! -e $W.before-ultrawide-dash ] && mv $W.before-voron-dash $W.before-ultrawide-dash
 mkdir -p "$ST"; [ -e "$ST/target" ] || systemctl get-default > "$ST/target"
 case $R in 90) M="0 -1 1 1 0 0"; O=left_side_up; B=3;; 180) M="-1 0 1 0 -1 1"; O=upside_down; B=2;; 270) M="0 1 0 -1 0 1"; O=right_side_up; B=1;; *) M="1 0 0 0 1 0"; O=; B=;; esac
-echo "ACTION!=\"remove\", KERNEL==\"event*\", ENV{ID_INPUT_TOUCHSCREEN}==\"1\", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"$M\"" > /etc/udev/rules.d/99-voron-dash-touch.rules
+echo "ACTION!=\"remove\", KERNEL==\"event*\", ENV{ID_INPUT_TOUCHSCREEN}==\"1\", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"$M\"" > /etc/udev/rules.d/99-ultrawide-dash-touch.rules
 udevadm control --reload
 G=; for g in video render input; do getent group $g >/dev/null && G="$G $g"; done
-cat > /etc/systemd/system/voron-dash.service <<S
+cat > /etc/systemd/system/ultrawide-dash.service <<S
 [Unit]
 Description=Printer dashboard: page server
 
@@ -21,11 +28,13 @@ Nice=10
 [Install]
 WantedBy=multi-user.target
 S
-cat > /etc/systemd/system/voron-dash-screen.service <<S
+cat > /etc/systemd/system/ultrawide-dash-screen.service <<S
 [Unit]
 Description=Printer dashboard: the screen, no desktop
-After=voron-dash.service systemd-user-sessions.service plymouth-quit.service getty@tty1.service
-Wants=voron-dash.service
+After=ultrawide-dash.service systemd-user-sessions.service plymouth-quit.service getty@tty1.service
+# Restarted along with the page server, so an update from Mainsail reaches the screen too.
+PartOf=ultrawide-dash.service
+Wants=ultrawide-dash.service
 Conflicts=getty@tty1.service display-manager.service
 
 [Service]
@@ -57,5 +66,5 @@ if [ -n "$F" ]; then
  if [ -n "$NEW" ] && [ "$NEW" != "$OLD" ]; then [ -e "$ST/cmdline.txt" ] || cp "$F" "$ST/cmdline.txt"; echo "$F" > "$ST/cmdline.path"; echo "$NEW" > "$F"; fi
 fi
 systemctl daemon-reload; systemctl set-default multi-user.target >/dev/null 2>&1
-systemctl enable voron-dash voron-dash-screen >/dev/null 2>&1; rm -f /run/user/"$(id -u "$U")"/voron-dash-fails
-systemctl restart voron-dash; systemctl restart voron-dash-screen
+systemctl enable ultrawide-dash ultrawide-dash-screen >/dev/null 2>&1; rm -f /run/user/"$(id -u "$U")"/ultrawide-dash-fails
+systemctl restart ultrawide-dash; systemctl restart ultrawide-dash-screen

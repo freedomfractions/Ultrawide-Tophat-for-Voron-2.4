@@ -1,8 +1,8 @@
 #!/bin/bash
-# Draws the dashboard straight to the screen, no desktop. Started by voron-dash-screen.service.  $1 = screen.conf
+# Draws the dashboard straight to the screen, no desktop. Started by ultrawide-dash-screen.service.  $1 = screen.conf
 D=$(cd "$(dirname "$0")/.." && pwd); C=$1; get(){ python3 "$D/server.py" "$C" --get "$1"; }
 U="http://127.0.0.1:$(get port)/index.html?kiosk"; R=$(get rotation); E=$(get engine)
-export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} GIO_USE_VFS=local; F=$XDG_RUNTIME_DIR/voron-dash-fails
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)} GIO_USE_VFS=local; F=$XDG_RUNTIME_DIR/ultrawide-dash-fails
 until python3 -c 'import sys,urllib.request as u;u.urlopen(sys.argv[1],timeout=3)' "$U" 2>/dev/null; do sleep 1; done
 N=$(cat "$F" 2>/dev/null || echo 0)
 [ "$E" = cog ] && [ "$N" -ge 3 ] && command -v cage >/dev/null && { echo "cog failed $N times, using Chromium instead"; E=chromium; }
@@ -20,7 +20,7 @@ elif [ "$E" = cog ]; then
 else
  B=$(command -v chromium || command -v chromium-browser); export B U T=$([ "$R" = 0 ] && echo normal || echo "$R")
  "${DROP[@]}" "${BUS[@]}" cage -- sh -c 'O=$(wlr-randr | awk "NR==1{print \$1}"); wlr-randr --output "$O" --transform "$T"; exec "$B" --kiosk --ozone-platform=wayland \
-  --user-data-dir="$HOME/.config/voron-dash/browser" --touch-events=enabled --disable-pinch --no-first-run --no-default-browser-check --noerrdialogs \
+  --user-data-dir="$HOME/.config/ultrawide-dash/browser" --touch-events=enabled --disable-pinch --no-first-run --no-default-browser-check --noerrdialogs \
   --disable-session-crashed-bubble --password-store=basic --disable-features=Translate "$U"'
 fi
 X=$?; [ $((SECONDS-S)) -lt 15 ] && echo $((N+1)) > "$F" || echo 0 > "$F"; exit $X

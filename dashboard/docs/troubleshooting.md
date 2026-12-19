@@ -26,7 +26,7 @@ Run the line above again with the right number, then restart the board. If it st
 
 ### The screen stays black
 
-1. Is it running? `systemctl status voron-dash-screen`
+1. Is it running? `systemctl status ultrawide-dash-screen`
 2. What does it say? See [Reading the logs](#reading-the-logs).
 3. Some boards can't draw with the normal browser, cog. Install the other one:
 
@@ -34,12 +34,12 @@ Run the line above again with the right number, then restart the board. If it st
    sudo apt install cage chromium wlr-randr
    ```
 
-   It takes over by itself after three failed starts. To always use it, set `engine: chromium` in `~/.config/voron-dash/screen.conf` and restart the screen. It needs more memory.
+   It takes over by itself after three failed starts. To always use it, set `engine: chromium` in `~/.config/ultrawide-dash/screen.conf` and restart the screen. It needs more memory.
 4. On an older system without cage, such as Bullseye, run the installer again with `--engine x11`. It uses a bare X display, like KlipperScreen.
 
 ### Two screens: the dashboard is on the wrong one
 
-The installer picks the biggest screen. Run it again and give the other one, or set `output:` in `~/.config/voron-dash/screen.conf` (the names are in `/sys/class/drm`, for example `HDMI-A-1` or `DSI-1`) and restart the screen. With engine `x11` the other screen is switched off, and so is its touch panel if it is the official Raspberry Pi one.
+The installer picks the biggest screen. Run it again and give the other one, or set `output:` in `~/.config/ultrawide-dash/screen.conf` (the names are in `/sys/class/drm`, for example `HDMI-A-1` or `DSI-1`) and restart the screen. With engine `x11` the other screen is switched off, and so is its touch panel if it is the official Raspberry Pi one.
 
 ### The desktop or KlipperScreen is gone
 
@@ -131,14 +131,14 @@ If something on your printer looks wrong, please open an issue and say which kin
 On the screen's board:
 
 ```bash
-journalctl -u voron-dash-screen -b     # the screen
-journalctl -u voron-dash -b            # the page and the connection
+journalctl -u ultrawide-dash-screen -b     # the screen
+journalctl -u ultrawide-dash -b            # the page and the connection
 ```
 
 To restart both, which doesn't affect the printer:
 
 ```bash
-sudo systemctl restart voron-dash voron-dash-screen
+sudo systemctl restart ultrawide-dash ultrawide-dash-screen
 ```
 
 ## Asking for help
@@ -148,7 +148,7 @@ Open an issue and tell us:
 - your printer, your screen and the board behind it
 - the system on that board: `cat /etc/os-release`
 - what you see, with a photo if you can
-- the last 50 lines of the first log: `journalctl -u voron-dash-screen -b -n 50`
+- the last 50 lines of the first log: `journalctl -u ultrawide-dash-screen -b -n 50`
 - your `dashboard.conf`, if it is about a card
 
 **Leave out `screen.conf`.** It can hold your Moonraker API key.

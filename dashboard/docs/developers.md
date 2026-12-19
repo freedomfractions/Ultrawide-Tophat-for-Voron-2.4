@@ -22,7 +22,7 @@ Plain HTML, CSS and JavaScript. There is nothing to compile and there are no pac
 
 ## Try a change
 
-Open `demo/voron-dash-demo.html` in a browser. It is one file, with a pretend printer whose state you pick under the screen. Add one of these to the address for another printer:
+Open `demo/ultrawide-dash-demo.html` in a browser. It is one file, with a pretend printer whose state you pick under the screen. Add one of these to the address for another printer:
 
 | | |
 |---|---|

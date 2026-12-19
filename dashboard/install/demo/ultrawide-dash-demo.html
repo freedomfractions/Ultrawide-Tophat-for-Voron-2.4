@@ -3205,7 +3205,9 @@ window.DEMO = (() => {
       if (m == 'server.webcams.list') return { webcams: D.webcams };
       if (m == 'server.spoolman.status') return { spoolman_connected: true };
       if (m == 'machine.update.status')
-        return { version_info: { 'voron-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } } };
+        return {
+          version_info: { 'ultrawide-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } },
+        };
       if (m == 'server.database.get_item') {
         if (!D.macros) throw new Error('not found');
         return { value: D.macros };
@@ -4364,7 +4366,11 @@ const Trip = (() => {
   const low = s => String(s).toLowerCase(),
     mem = (() => {
       try {
-        return JSON.parse(localStorage.getItem('voron-dash.gears')) || {};
+        return (
+          JSON.parse(
+            localStorage.getItem('ultrawide-dash.gears') || localStorage.getItem('voron-dash.gears')
+          ) || {}
+        );
       } catch {
         return {};
       }
@@ -4536,7 +4542,7 @@ const Trip = (() => {
         if (g > 0.2 && g < 15) {
           mem[x.extruder] = +g.toFixed(2);
           try {
-            localStorage.setItem('voron-dash.gears', JSON.stringify(mem));
+            localStorage.setItem('ultrawide-dash.gears', JSON.stringify(mem));
           } catch {
             // storage full or switched off: the estimate is just not remembered
           }
@@ -7659,7 +7665,8 @@ async function start() {
   live = true;
   await loadConf();
   try {
-    dashVersion = (await printer.rpc('machine.update.status')).version_info['voron-dash'] || null;
+    dashVersion =
+      (await printer.rpc('machine.update.status')).version_info['ultrawide-dash'] || null;
   } catch {
     // Moonraker's update manager is switched off
   }

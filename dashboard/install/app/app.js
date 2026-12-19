@@ -2047,7 +2047,8 @@ async function start() {
   live = true;
   await loadConf();
   try {
-    dashVersion = (await printer.rpc('machine.update.status')).version_info['voron-dash'] || null;
+    dashVersion =
+      (await printer.rpc('machine.update.status')).version_info['ultrawide-dash'] || null;
   } catch {
     // Moonraker's update manager is switched off
   }
