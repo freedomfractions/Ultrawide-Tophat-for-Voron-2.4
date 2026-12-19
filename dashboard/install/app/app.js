@@ -1370,6 +1370,13 @@ function setup() {
       `${problems().length ? `<p style="color:var(--warn)">${problems().map(esc).join('<br>')}</p>` : ''}` +
       `<p class="dim">${printer.kind ? esc(printer.kind) + '. ' : ''}Printer: ${esc(printer.host)}` +
       `</p>` +
+      (dashVersion
+        ? `<p class="dim">Dashboard ${esc(dashVersion.version || '?')}` +
+          (dashVersion.remote_version && dashVersion.remote_version != dashVersion.version
+            ? `, ${esc(dashVersion.remote_version)} is ready in Mainsail or Fluidd`
+            : '') +
+          `</p>`
+        : '') +
       `</div>`,
   };
   const r = () => {
@@ -2034,9 +2041,16 @@ async function info() {
   draw();
   retryTimer = setTimeout(() => live && klippy != 'ready' && info(), 3000);
 }
+// This dashboard's version, as Mainsail's update list has it. Only there when it was installed with git.
+let dashVersion = null;
 async function start() {
   live = true;
   await loadConf();
+  try {
+    dashVersion = (await printer.rpc('machine.update.status')).version_info['voron-dash'] || null;
+  } catch {
+    // Moonraker's update manager is switched off
+  }
   try {
     cams = (await printer.rpc('server.webcams.list')).webcams.filter(c => c.enabled !== false);
   } catch {

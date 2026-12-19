@@ -1,6 +1,6 @@
 // Talks to Moonraker. In read-only mode nothing that could change the printer ever leaves this file.
 const READS =
-  /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
+  /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|machine\.update\.status|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
 class Moonraker {
   // host answers Moonraker's questions, web is where camera pictures come from (the printer's web interface).
   constructor(host, ro, web) {

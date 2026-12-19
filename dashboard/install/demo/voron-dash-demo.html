@@ -2826,7 +2826,7 @@ if (typeof module != 'undefined') module.exports = Context;
 </script>
 <script>// Talks to Moonraker. In read-only mode nothing that could change the printer ever leaves this file.
 const READS =
-  /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
+  /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|machine\.update\.status|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
 class Moonraker {
   // host answers Moonraker's questions, web is where camera pictures come from (the printer's web interface).
   constructor(host, ro, web) {
@@ -3204,6 +3204,8 @@ window.DEMO = (() => {
       if (m == 'server.info') return { klippy_state: 'ready' };
       if (m == 'server.webcams.list') return { webcams: D.webcams };
       if (m == 'server.spoolman.status') return { spoolman_connected: true };
+      if (m == 'machine.update.status')
+        return { version_info: { 'voron-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } } };
       if (m == 'server.database.get_item') {
         if (!D.macros) throw new Error('not found');
         return { value: D.macros };
@@ -6980,6 +6982,13 @@ function setup() {
       `${problems().length ? `<p style="color:var(--warn)">${problems().map(esc).join('<br>')}</p>` : ''}` +
       `<p class="dim">${printer.kind ? esc(printer.kind) + '. ' : ''}Printer: ${esc(printer.host)}` +
       `</p>` +
+      (dashVersion
+        ? `<p class="dim">Dashboard ${esc(dashVersion.version || '?')}` +
+          (dashVersion.remote_version && dashVersion.remote_version != dashVersion.version
+            ? `, ${esc(dashVersion.remote_version)} is ready in Mainsail or Fluidd`
+            : '') +
+          `</p>`
+        : '') +
       `</div>`,
   };
   const r = () => {
@@ -7644,9 +7653,16 @@ async function info() {
   draw();
   retryTimer = setTimeout(() => live && klippy != 'ready' && info(), 3000);
 }
+// This dashboard's version, as Mainsail's update list has it. Only there when it was installed with git.
+let dashVersion = null;
 async function start() {
   live = true;
   await loadConf();
+  try {
+    dashVersion = (await printer.rpc('machine.update.status')).version_info['voron-dash'] || null;
+  } catch {
+    // Moonraker's update manager is switched off
+  }
   try {
     cams = (await printer.rpc('server.webcams.list')).webcams.filter(c => c.enabled !== false);
   } catch {

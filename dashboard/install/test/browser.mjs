@@ -719,6 +719,10 @@ try {
       );
       await tap('[data-tab="About"]');
       await look('setup-about');
+      ok(
+        'about: the dashboard version from the update list',
+        await ev(`document.querySelector('#pop').textContent.includes('Dashboard v1.0.0')`)
+      );
       await ev('contextTracker.busy=0');
       await tap('[data-x]');
       await sleep(1200);
