@@ -63,7 +63,7 @@ See [dashboard/README.md](dashboard/README.md) for what it needs and how to set 
 - The screen sits in a frame tilted 5.4 degrees, with a flush bezel screwed on top.
 - The HDMI and USB cables run hidden inside the ring to the rear-right corner, then drop down the back under a slip-on cowling.
 - A removable bulkhead in the back wall takes a PC4-M10 fitting for a Bowden tube.
-- Parts join with tabs and M3 heat-set inserts. The mitred corners lock with bowtie keys, and the ring screws into the inside slot of the top extrusions. It never goes below the outside of the extrusions, so your panel clips stay.
+- Parts join with tabs and M3 heat-set inserts. The mitered corners lock with bowtie keys, and the ring screws into the inside slot of the top extrusions. It never goes below the outside of the extrusions, so your panel clips stay.
 - Eight slide-in clips hold the top panel.
 
 ## What's in this repo
