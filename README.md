@@ -103,3 +103,4 @@ The STEP assemblies for both sizes are on [Printables](https://www.printables.co
 - **License:** GPL-3.0, the same as the Voron 2, because this is a derivative. See [LICENSE](LICENSE).
 - **Display:** the STEP files leave out the display itself. Waveshare offers its own 3D model of the 11.9" HDMI LCD if you want it for reference.
 - **Unofficial:** a community project, not made or endorsed by Voron Design.
+- **Disclaimer:** the dashboard software was totally vibe-coded with Claude Opus.

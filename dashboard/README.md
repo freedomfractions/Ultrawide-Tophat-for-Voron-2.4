@@ -61,6 +61,8 @@ On one printer (Voron 2.4 with a Box Turtle) and one screen (Waveshare 11.9", 14
 
 The background pictures were rendered for this project, so they come under the same license as the code.
 
+**Disclaimer:** the dashboard software was totally vibe-coded with Claude Opus.
+
 ## License
 
 GPL-3.0, the same as Klipper and AFC. See [LICENSE](../LICENSE).
