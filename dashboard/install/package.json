@@ -1,0 +1,15 @@
+{
+  "name": "voron-dash",
+  "private": true,
+  "description": "Touchscreen dashboard for Klipper printers. The page itself needs no build and no packages; this file only lists the checks.",
+  "scripts": {
+    "test": "node test/unit.js && node test/docs.js",
+    "test:browser": "python build.py && node test/browser.mjs shots",
+    "build": "python build.py",
+    "format": "prettier --write \"app/**/*.{js,css}\" \"demo/*.{js,css}\" \"test/*.{js,mjs}\"",
+    "format:check": "prettier --check \"app/**/*.{js,css}\" \"demo/*.{js,css}\" \"test/*.{js,mjs}\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

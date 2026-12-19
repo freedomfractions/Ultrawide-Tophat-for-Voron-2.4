@@ -1,0 +1,459 @@
+// A pretend printer with the same interface as Moonraker. Nothing here uses the network.
+window.DEMO = (() => {
+  const D = structuredClone(DEMO_DATA),
+    KIND = location.hash.slice(1);
+  let conf = KIND ? null : DEFAULT_CONF;
+  // #basic = a plain printer with two nozzles, no filament changer and nothing set up.  #big = two AFC units with other names, no buffer.  #bare = hardly anything.
+  if (KIND) {
+    const s = D.status,
+      keep = /^(webhooks|print_stats|virtual_sdcard|gcode_move|toolhead|extruder|heater_bed)$/;
+    if (KIND != 'big') for (const k in s) if (!keep.test(k)) delete s[k];
+    const mac = (...n) => {
+      D.settings = Object.fromEntries(
+        Object.entries(D.settings).filter(([k]) => !/^gcode_macro/.test(k))
+      );
+      for (const m of n) {
+        D.settings['gcode_macro ' + m.toLowerCase()] = { gcode: '' };
+        s['gcode_macro ' + m] = {};
+      }
+    };
+    if (KIND == 'bare') {
+      delete s.heater_bed;
+      D.webcams = [];
+      D.macros = null;
+      mac();
+    }
+    if (KIND == 'basic') {
+      Object.assign(s, {
+        extruder1: { temperature: 31, target: 0 },
+        z_tilt: { applied: false },
+        'fan_generic part_cooling': { speed: 0.4 },
+        'fan_generic exhaust': { speed: 0 },
+        'output_pin psu': { value: 1 },
+        'output_pin case_light': { value: 0 },
+        'neopixel bar_1': { color_data: [[0, 0, 0, 0]] },
+        'temperature_sensor chamber_ntc': { temperature: 38 },
+        'temperature_fan mcu_fan': { temperature: 41, target: 45 },
+      });
+      D.settings['neopixel bar_1'] = { color_order: ['GRBW'] };
+      D.settings['output_pin psu'] = {};
+      D.settings['output_pin case_light'] = { scale: 255 };
+      D.webcams = [];
+      D.macros = null;
+      mac(
+        'LOAD_FILAMENT',
+        'UNLOAD_FILAMENT',
+        'PAUSE',
+        'T0',
+        '_HELPER',
+        'PRINT_START',
+        'Clean_Nozzle'
+      );
+    }
+    if (KIND == 'big') {
+      const old = [1, 2, 3, 4].map(i => s['AFC_stepper lane' + i]),
+        names = ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4'];
+      for (const k in s)
+        if (/^AFC_|^filament_switch|^neopixel|^gcode_macro BT_/.test(k)) delete s[k];
+      names.forEach(
+        (n, i) =>
+          (s['AFC_lane ' + n] = {
+            ...old[i % 4],
+            name: n,
+            unit: i < 4 ? 'Left' : 'Right',
+            hub: i < 4 ? 'hub_left' : 'hub_right',
+            extruder: 'extruder',
+            buffer: null,
+            lane: (i % 4) + 1,
+            map: ['T' + i],
+            current_map: 'T' + i,
+            tool_loaded: i == 5,
+          })
+      );
+      Object.assign(s, {
+        'AFC_hub hub_left': { state: false },
+        'AFC_hub hub_right': { state: true },
+        'AFC_extruder extruder': {
+          tool_start: 'PA1',
+          tool_end: null,
+          tool_start_status: true,
+          tool_end_status: false,
+        },
+      });
+      Object.assign(s.AFC, {
+        lanes: names,
+        hubs: ['hub_left', 'hub_right'],
+        buffers: [],
+        extruders: ['extruder'],
+      });
+    }
+  }
+  const st = D.status,
+    h = {};
+  let scene = 'printing',
+    clock = null;
+  const emit = (e, ...a) => h[e] && h[e](...a),
+    push = o => {
+      for (const k in o) st[k] = { ...st[k], ...o[k] };
+      emit('notify_status_update', structuredClone(o));
+    };
+  const F = D.meta.filename,
+    wait = ms => new Promise(r => setTimeout(r, ms));
+  // Each scene sets the same values the real printer reports.
+  const HUB = 'AFC_hub Turtle_1',
+    EX = 'AFC_extruder extruder',
+    BUF = 'AFC_buffer Turtle_1',
+    SWX = 'filament_switch_sensor Turtle_1_expanded',
+    SWC = 'filament_switch_sensor Turtle_1_compressed';
+  // Who is in the toolhead, and what each switch sees.
+  const sens = (lane, hub = 1, i = 1, o = 1, inTool = 1) => ({
+    [HUB]: { state: !!hub },
+    [EX]: { tool_start_status: !!i, tool_end_status: !!o, lane_loaded: inTool ? lane : null },
+    [BUF]: { active_lane: inTool ? lane : null, enabled: !!inTool },
+    ...Object.fromEntries(
+      [1, 2, 3, 4].map(n => [
+        'AFC_stepper lane' + n,
+        {
+          prep: true,
+          load: true,
+          loaded_to_hub: true,
+          tool_loaded: !!inTool && lane == 'lane' + n,
+        },
+      ])
+    ),
+  });
+  if (!KIND)
+    D.settings.afc = {
+      long_moves_speed: 125,
+      long_moves_accel: 250,
+      short_moves_speed: 50,
+      short_moves_accel: 300,
+      tool_max_unload_attempts: 4,
+      homing_enabled: true,
+    };
+  if (!KIND) D.settings['afc_hub turtle_1'] = { hub_clear_move_dis: 65 };
+  // as long as the real thing: the hub's length at that speed, and a little extra
+  const trip = () => wait((((st[HUB] || {}).afc_bowden_length || 400) / 125 + 0.95) * 1000);
+  const base = {
+    idle_timeout: { state: 'Ready' },
+    webhooks: { state: 'ready', state_message: 'Printer is ready' },
+    AFC: {
+      current_state: 'Idle',
+      current_lane: null,
+      error_state: false,
+      message: { message: '', type: '' },
+    },
+  };
+  const P = (pd, prog, state = 'printing') => ({
+    print_stats: { state, filename: F, print_duration: pd, total_duration: pd + 412 },
+    virtual_sdcard: {
+      progress: prog,
+      file_position: Math.round(
+        D.meta.gcode_start_byte + prog * (D.meta.gcode_end_byte - D.meta.gcode_start_byte)
+      ),
+    },
+  });
+  const T = (n, b) => ({ extruder: { target: n }, heater_bed: { target: b } }),
+    Z = z => ({ gcode_move: { gcode_position: [176, 168, z, 0] } }),
+    homed = x => ({ toolhead: { homed_axes: x ? 'xyz' : '' } });
+  const X = {
+    asleep: {
+      ...P(0, 0, 'standby'),
+      ...T(0, 0),
+      ...Z(40),
+      ...homed(0),
+      idle_timeout: { state: 'Idle' },
+    },
+    idle: { ...P(0, 0, 'standby'), ...T(0, 0), ...Z(40), ...homed(0) },
+    heating: { ...P(0, 0), ...T(150, 110), ...Z(40), ...homed(1) },
+    first_layer: { ...P(240, 0.012), ...T(265, 110), ...Z(0.25), ...homed(1) },
+    printing: { ...P(27826, 0.73), ...T(265, 108), ...Z(25.45), ...homed(1) },
+    filament: {
+      ...P(0, 0, 'standby'),
+      ...T(265, 0),
+      ...Z(40),
+      ...homed(1),
+      ...sens('lane2', 1, 0, 0, 0),
+      AFC: { current_state: 'Loading', current_lane: 'lane2', error_state: false },
+    },
+    runout: {
+      ...P(27826, 0.73, 'paused'),
+      ...T(265, 108),
+      ...Z(30),
+      ...homed(1),
+      'AFC_stepper lane4': { prep: false, load: false, tool_loaded: true },
+    },
+    paused: { ...P(27826, 0.73, 'paused'), ...T(265, 108), ...Z(30), ...homed(1) },
+    finished: { ...P(38117, 1, 'complete'), ...T(0, 0), ...Z(80), ...homed(1) },
+    problem: {
+      ...P(27826, 0.73, 'paused'),
+      ...T(265, 108),
+      ...Z(30),
+      ...homed(1),
+      AFC: {
+        current_state: 'Error',
+        current_lane: 'lane2',
+        error_state: true,
+        message: {
+          message: 'lane2 did not reach the toolhead sensor (example message)',
+          type: 'error',
+        },
+      },
+    },
+  };
+  const track = {
+    extruder: D.status.extruder.temperature,
+    heater_bed: (D.status.heater_bed || {}).temperature,
+  };
+  setInterval(() => {
+    const o = {};
+    for (const k in track) {
+      if (!st[k]) continue;
+      const t = st[k].target || 30;
+      track[k] += (t - track[k]) * (k == 'extruder' ? 0.06 : 0.02);
+      o[k] = { temperature: +(track[k] + Math.sin(Date.now() / 4000) * 0.2).toFixed(2) };
+    }
+    push(o);
+  }, 1000);
+  // the buffer drifts between its two ends while printing
+  if (!KIND) {
+    st['AFC_stepper lane4'].runout_lane = 'lane3';
+  } else
+    for (const k in st)
+      if (/^AFC_(lane|stepper) /.test(k))
+        st[k].runout_lane = { A1: 'A2', B2: 'B3' }[st[k].name] || null;
+  st.idle_timeout = { state: 'Ready' };
+  st.motion_report = { live_extruder_velocity: 0 };
+  let xt = 0;
+  setInterval(() => {
+    const v =
+      st.print_stats.state == 'printing' && st.extruder.target > 200
+        ? ++xt % 14 == 0
+          ? -20
+          : 5 + 3 * Math.sin(xt / 9)
+        : 0;
+    if (v || st.motion_report.live_extruder_velocity)
+      push({ motion_report: { live_extruder_velocity: v } });
+  }, 250);
+  let bt = 0;
+  setInterval(() => {
+    if (st.print_stats.state != 'printing' || !(st[BUF] || {}).active_lane) return;
+    bt = (bt + 1) % 12;
+    push({ [SWX]: { filament_detected: bt == 5 }, [SWC]: { filament_detected: bt == 11 } });
+    if (bt == 5) push({ [BUF]: { state: 'Trailing', multiplier: 0.95 } });
+    if (bt == 11) push({ [BUF]: { state: 'Advancing', multiplier: 1.05 } });
+  }, 1000);
+  return {
+    host: 'demo, no printer connected',
+    kind: 'Demo',
+    ro: false,
+    log: [],
+    on(e, f) {
+      h[e] = f;
+      return this;
+    },
+    connect() {
+      setTimeout(() => emit('open'), 50);
+    },
+    scene(n) {
+      scene = n;
+      const only = o =>
+        Object.fromEntries(
+          Object.entries(o).filter(([k]) => !KIND || (k in st && !/^AFC_/.test(k)))
+        );
+      push(only({ ...sens('lane4'), ...structuredClone(base) }));
+      push(only(structuredClone(X[n])));
+    },
+    get sceneName() {
+      return scene;
+    },
+    get conf() {
+      return conf;
+    },
+    push,
+    emit,
+    spoolman(mode) {
+      // on | offline | none
+      for (const l of st.AFC.lanes) {
+        const d = DEMO_DATA.status['AFC_stepper ' + l];
+        push({
+          ['AFC_stepper ' + l]:
+            mode == 'none'
+              ? { spool_id: null, weight: 0, initial_weight: 0, material: '', color: '#FFFFFF' }
+              : {
+                  spool_id: d.spool_id,
+                  weight: d.weight,
+                  initial_weight: d.initial_weight,
+                  material: d.material,
+                  color: d.color,
+                },
+        });
+      }
+      emit('notify_spoolman_status_changed', {
+        spoolman_connected: mode == 'none' ? null : mode == 'on',
+      });
+    },
+    async rpc(m, p = {}) {
+      await wait(5);
+      if (m == 'server.info') return { klippy_state: 'ready' };
+      if (m == 'server.webcams.list') return { webcams: D.webcams };
+      if (m == 'server.spoolman.status') return { spoolman_connected: true };
+      if (m == 'server.database.get_item') {
+        if (!D.macros) throw new Error('not found');
+        return { value: D.macros };
+      }
+      if (m == 'server.temperature_store') return D.store;
+      if (m == 'printer.gcode.help') return structuredClone(D.help || {});
+      if (m == 'server.gcode_store') return { gcode_store: structuredClone(D.console || []) };
+      if (m == 'server.files.list' && p.root == 'config')
+        return ['dashboard.conf', 'printer.cfg', 'pictures/ridge.jpg'].map(path => ({ path }));
+      if (m == 'server.files.list') return structuredClone(D.files);
+      if (m == 'server.files.metadata') return { ...D.meta, filename: p.filename };
+      if (m == 'printer.objects.list')
+        return {
+          objects: [
+            ...new Set([
+              ...Object.keys(st),
+              ...(KIND
+                ? []
+                : Object.keys(D.settings).filter(
+                    k => /^gcode_macro /.test(k) && !Object.keys(st).some(o => o.toLowerCase() == k)
+                  )),
+            ]),
+          ],
+        };
+      if (m == 'printer.objects.subscribe') return { status: structuredClone(st) };
+      if (m == 'printer.objects.query')
+        return {
+          status: p.objects.configfile
+            ? { configfile: { settings: D.settings } }
+            : structuredClone(st),
+        };
+      this.log.push(m + (p.script ? ': ' + p.script : p.filename ? ': ' + p.filename : ''));
+      emit('demo_log');
+      const on = {
+        'printer.print.pause': 'paused',
+        'printer.print.resume': 'printing',
+        'printer.print.cancel': 'idle',
+        'printer.print.start': 'heating',
+      }[m];
+      if (on) {
+        this.scene(on);
+        emit('demo_scene');
+        return 'ok';
+      }
+      if (m == 'printer.emergency_stop') {
+        push({
+          webhooks: { state: 'shutdown', state_message: 'Shutdown due to the STOP button (demo)' },
+        });
+        return 'ok';
+      }
+      if (m == 'printer.firmware_restart') {
+        this.scene('idle');
+        emit('demo_scene');
+        return 'ok';
+      }
+      if (m == 'printer.gcode.script') await this.gcode(p.script);
+      return 'ok';
+    },
+    async gcode(g) {
+      let x;
+      if (!g.includes('\n')) {
+        const c = g.split(/\s/)[0].toUpperCase();
+        if (D.help && !D.help[c]) emit('notify_gcode_response', `!! Unknown command:"${c}"`);
+        else if (c == 'QUERY_PROBE') emit('notify_gcode_response', '// probe: open');
+        else if (c == 'AFC_STATS')
+          emit('notify_gcode_response', '// AFC: 412 tool changes, 0 errors (demo)');
+      }
+      const gm = o => push({ gcode_move: o });
+      if ((x = g.match(/Z_ADJUST=(-?[\d.]+)/))) {
+        const z = st.gcode_move.homing_origin;
+        gm({ homing_origin: [0, 0, +(z[2] + +x[1]).toFixed(4), 0] });
+      }
+      if ((x = g.match(/^M220 S(\d+)/))) gm({ speed_factor: x[1] / 100 });
+      if ((x = g.match(/^M221 S(\d+)/))) gm({ extrude_factor: x[1] / 100 });
+      if ((x = g.match(/^M106 S(\d+)/))) push({ fan: { speed: x[1] / 255 } });
+      if ((x = g.match(/HEATER=(\S+) TARGET=([\d.]+)/))) push({ [x[1]]: { target: +x[2] } });
+      if ((x = g.match(/^EXCLUDE_OBJECT NAME=(\S+)/)))
+        push({
+          exclude_object: { excluded_objects: [...st.exclude_object.excluded_objects, x[1]] },
+        });
+      if ((x = g.match(/ADVANCE=([\d.]+)/))) push({ extruder: { pressure_advance: +x[1] } });
+      for (const [k, f] of [
+        ['VELOCITY', 'max_velocity'],
+        ['ACCEL', 'max_accel'],
+        ['SQUARE_CORNER_VELOCITY', 'square_corner_velocity'],
+      ])
+        if ((x = g.match(new RegExp('\\b' + k + '=([\\d.]+)')))) push({ toolhead: { [f]: +x[1] } });
+      if ((x = g.match(/FAN=(\S+) SPEED=(\d)/)))
+        push({ ['fan_generic ' + x[1]]: { speed: +x[2] } });
+      if ((x = g.match(/^SB_LEDS STATE=(\d)/))) push({ 'gcode_macro SB_LEDS': { enabled: +x[1] } });
+      if ((x = g.match(/^set_case_leds_(on|off)/)))
+        push({ 'neopixel case_leds': { color_data: [[x[1] == 'on' ? 1 : 0, 0, 0, 0]] } });
+      if (g == 'G28') push({ toolhead: { homed_axes: 'xyz' } });
+      if ((x = g.match(/G1 ([XYZ])(-?[\d.]+)/))) {
+        const q = [...st.gcode_move.gcode_position];
+        q['XYZ'.indexOf(x[1])] += +x[2];
+        gm({ gcode_position: q });
+      }
+      if ((x = g.match(/^(CHANGE_TOOL|TOOL_UNLOAD|LANE_UNLOAD)(?: LANE=(\w+))?/))) {
+        const L = st.AFC.lanes,
+          id = x[2] || 'lane' + (L.findIndex(l => st['AFC_stepper ' + l].tool_loaded) + 1);
+        push({
+          AFC: {
+            current_state:
+              x[1] == 'LANE_UNLOAD' ? 'Ejecting' : x[1] == 'TOOL_UNLOAD' ? 'Unloading' : 'Loading',
+            current_lane: id,
+          },
+        });
+        const old = L.find(l => st['AFC_stepper ' + l].tool_loaded),
+          go = async (...a) => {
+            push(sens(...a));
+            await wait(900);
+          };
+        if (x[1] != 'LANE_UNLOAD' && old) {
+          push({ AFC: { current_state: 'Unloading', current_lane: old } });
+          await go(old, 1, 1, 0, 0);
+          push(sens(old, 1, 0, 0, 0));
+          await trip();
+          push(sens(old, 0, 0, 0, 0));
+          await wait(1700);
+        }
+        if (x[1] == 'CHANGE_TOOL') {
+          push({ AFC: { current_state: 'Loading', current_lane: id } });
+          push(sens(id, 0, 0, 0, 0));
+          await wait(1700);
+          push(sens(id, 1, 0, 0, 0));
+          await trip();
+          push(sens(id, 1, 1, 0, 0));
+          await wait(2200);
+          await go(id, 1, 1, 1, 0);
+          await go(id);
+        }
+        if (x[1] == 'LANE_UNLOAD') push({ ['AFC_stepper ' + id]: { load: false, prep: false } });
+        push({ AFC: { current_state: 'Idle', current_lane: null } });
+      }
+    },
+    url(u) {
+      return DEMO_IMG[
+        /webcam2/.test(u) ? 'noz' : /lane(\d)/.test(u) ? 'l' + u.match(/lane(\d)/)[1] : 'int'
+      ];
+    },
+    file(p) {
+      return DEMO_IMG['bg_' + p.replace(/^.*\//, '').replace(/\.\w+$/, '')] || 'missing.jpg';
+    },
+    thumb() {
+      return DEMO_IMG.thumb;
+    },
+    async read() {
+      return conf;
+    },
+    async write(n, t) {
+      conf = t;
+      this.log.push('saved ' + n);
+      emit('demo_conf');
+      emit('demo_log');
+      setTimeout(() => emit('notify_filelist_changed', { item: { root: 'config', path: n } }), 50);
+    },
+  };
+})();

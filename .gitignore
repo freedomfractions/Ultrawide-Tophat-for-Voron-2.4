@@ -1,2 +1,5 @@
 __pycache__/
 *.3mf
+node_modules/
+shots*/
+*.pyc

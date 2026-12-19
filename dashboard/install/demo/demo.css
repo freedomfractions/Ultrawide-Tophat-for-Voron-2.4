@@ -1,0 +1,76 @@
+/* demo page around the screen */
+html,
+body {
+  height: auto;
+}
+body {
+  overflow: auto;
+  background: #33383c;
+}
+#wrap {
+  padding: 16px;
+  width: 1512px;
+}
+#scr {
+  width: 1480px;
+  height: 320px;
+}
+#ctl {
+  width: 1480px;
+  margin-top: 16px;
+}
+#ctl p {
+  max-width: 110ch;
+  margin: 0 0 12px;
+}
+#ctl .line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#ctl .line b {
+  width: 120px;
+}
+#ctl .line span {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#ctl button.on {
+  background: #e9eef0;
+  color: #111;
+}
+#ctl .two {
+  display: grid;
+  grid-template-columns: 860px 1fr;
+  gap: 16px;
+  margin-top: 14px;
+}
+#d-conf {
+  display: block;
+  width: 100%;
+  height: 420px;
+  margin: 8px 0;
+  background: #0f1214;
+  color: #dfe5e8;
+  border: 1px solid #58646c;
+  border-radius: 6px;
+  font:
+    14px/1.45 Consolas,
+    monospace;
+  padding: 10px;
+}
+#d-log {
+  height: 420px;
+  overflow: auto;
+  background: #0f1214;
+  color: #dfe5e8;
+  border-radius: 6px;
+  padding: 10px;
+  font:
+    14px/1.45 Consolas,
+    monospace;
+  margin: 27px 0 0;
+  white-space: pre-wrap;
+}
