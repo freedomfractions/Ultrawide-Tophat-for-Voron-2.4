@@ -14,7 +14,7 @@ A printed tophat for the **Voron 2.4** that holds a **Waveshare 11.9" ultrawide 
 
 Each guide is complete on its own: what to print, what to buy, and how to put it together.
 
-**STLs:** download them from [Printables](PRINTABLES_URL_TBD). Every file starts with `Shared_`, `350_` or `300_`, so you can tell which size it's for.
+**STLs and STEP files:** download them from [Printables](PRINTABLES_URL_TBD). Every STL starts with `Shared_`, `350_` or `300_`, so you can tell which size it's for.
 
 ## Bill of materials
 
@@ -35,6 +35,21 @@ The size guides cover what each part is for and how it goes together.
 | M2.5 x 6 socket head cap screws | 4 | 4 | Display board |
 | M2 x 10 countersunk self-tapping screws | 8 | 8 | Bezel; head 4.2 mm or smaller |
 
+## The dashboard
+
+The screen runs a touch dashboard for Klipper, which is in this repo under [`dashboard/`](dashboard/README.md). It shows cards for the print, temperatures, cameras, macros and an AFC filament changer, and it switches layouts on its own as the printer heats, prints, pauses or runs into a problem.
+
+> GIFs of the dashboard on the tophat go here (in progress).
+
+To install it on the board that drives the screen:
+
+```bash
+git clone https://github.com/freedomfractions/Voron-Ultrawide-Tophat.git ~/voron-ultrawide
+~/voron-ultrawide/dashboard/install/install.sh
+```
+
+See [dashboard/README.md](dashboard/README.md) for what it needs and how to set it up. You can use the tophat without the dashboard, or the dashboard without the tophat.
+
 ## Features
 
 - About 85 mm of extra headroom under the top panel.
@@ -49,11 +64,11 @@ The size guides cover what each part is for and how it goes together.
 | Folder | Contents |
 |---|---|
 | `docs/` | The [350](docs/350.md) and [300](docs/300.md) build guides |
-| `CAD/` | STEP assemblies for both sizes |
+| `dashboard/` | The [touch dashboard](dashboard/README.md) for the screen |
 | `images/` | Part renders |
 | `tools/` | `render_stls.py <STL folder>` rebuilds the renders from the Printables download (needs numpy and matplotlib) |
 
-In the STEP files, some bodies have date-stamp names from the Fusion export: glass clips, hood, bezel, bowtie keys and bulkhead. `Profile_Back` in the STEP is `Profile_Plain`.
+The STEP assemblies for both sizes are on [Printables](PRINTABLES_URL_TBD), next to the STLs. In them, some bodies have date-stamp names from the Fusion export: glass clips, hood, bezel, bowtie keys and bulkhead. `Profile_Back` in the STEP is `Profile_Plain`.
 
 ## Credits and license
 
