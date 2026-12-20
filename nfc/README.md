@@ -71,8 +71,11 @@ Keep metal away from the antenna (the large copper loop on the module): no screw
 - **Carrier:** a printed plate that holds the PN5180 and the XIAO and screws into the pocket from behind, flush, pressing the reader up against the back of the face. Its screws and heat-set inserts sit at least 10 mm outside the antenna loop.
 - The pocket and carrier are drawn from the module as measured, because PN5180 boards differ between sellers.
 
-## Firmware (next)
+## Firmware
+
+In [firmware/](firmware/README.md): it builds but hasn't run on hardware yet. The messages between the reader and the Pi are listed there.
 
 - ESP-IDF 5.x with the [jef-sure/pn5180](https://components.espressif.com/components/jef-sure/pn5180) component (MIT). It finds ISO 14443A and ISO 15693 tags, reads NDEF from both, and writes NDEF to NTAG and ISO 15693 tags.
 - Over USB the XIAO shows up as a serial port and sends one line of JSON per tag read. The Pi service sends commands back the same way, such as "write this to the next tag".
-- Tags the reader understands: Spoolman's `web+spoolman:s-<id>`, OpenSpool, OpenPrintTag, and Moonraker links that run `SET_NEXT_SPOOL_ID SPOOL_ID=<id>`.
+- The firmware sends each tag's NDEF message as it is. The Pi decides what it means, so new tag formats need no reflashing.
+- Tags the Pi service will understand: Spoolman's `web+spoolman:s-<id>`, OpenSpool, OpenPrintTag, and Moonraker links that run `SET_NEXT_SPOOL_ID SPOOL_ID=<id>`.

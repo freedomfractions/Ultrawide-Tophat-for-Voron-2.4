@@ -1,0 +1,3 @@
+dependencies:
+  idf: ">=5.0.4"
+  jef-sure/pn5180: "^0.8.2"
