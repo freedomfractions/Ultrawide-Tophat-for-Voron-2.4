@@ -2,7 +2,7 @@
 
 An optional NFC reader built into the tophat's right side wall. Hold a spool's tag against the wall and the dashboard opens that spool from Spoolman: assign it to a lane, check what's left, or tag a new spool.
 
-**Status:** hardware being chosen and wired on the `dev` branch. Nothing here is ready to build yet.
+**Status:** on the `dev` branch. Wiring, firmware and Pi service are written and tested without the reader; the printed parts and the dashboard card are next. Nothing here is ready to build yet.
 
 ## How it fits together
 
@@ -76,6 +76,13 @@ Keep metal away from the antenna (the large copper loop on the module): no screw
 In [firmware/](firmware/README.md): it builds but hasn't run on hardware yet. The messages between the reader and the Pi are listed there.
 
 - ESP-IDF 5.x with the [jef-sure/pn5180](https://components.espressif.com/components/jef-sure/pn5180) component (MIT). It finds ISO 14443A and ISO 15693 tags, reads NDEF from both, and writes NDEF to NTAG and ISO 15693 tags.
-- Over USB the XIAO shows up as a serial port and sends one line of JSON per tag read. The Pi service sends commands back the same way, such as "write this to the next tag".
 - The firmware sends each tag's NDEF message as it is. The Pi decides what it means, so new tag formats need no reflashing.
-- Tags the Pi service will understand: Spoolman's `web+spoolman:s-<id>`, OpenSpool, OpenPrintTag, and Moonraker links that run `SET_NEXT_SPOOL_ID SPOOL_ID=<id>`.
+
+## Pi service
+
+In [service/](service/README.md): plain Python, installed with one script. It hands every tag to Moonraker's clients and looks it up in Spoolman, which links tags to spools by their serial number (Spoolman 0.27 or newer). That works for any tag, even one that can't be written.
+
+## Next
+
+- The dashboard card: show a tag's spool, assign it to a lane, link a new tag to a spool in Spoolman.
+- The printed NFC Profile and carrier, once the reader's board is measured.

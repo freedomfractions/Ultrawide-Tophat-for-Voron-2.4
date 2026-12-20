@@ -1,0 +1,16 @@
+# Settings for the tophat NFC spool reader (nfc/service). Lives in the printer's config folder.
+# After a change: sudo systemctl restart tophat-nfc
+[nfc]
+# The reader's port. auto = the first Espressif USB device (/dev/serial/by-id/*Espressif*) that answers
+# as a tophat reader. Never set this to a Klipper board's port.
+serial: auto
+# Look up every tag in Spoolman (through Moonraker's [spoolman] section). Needs Spoolman 0.27 or newer.
+spoolman: yes
+# How this reader shows up in Spoolman. reader_id defaults to this board's hostname.
+#reader_id: voron
+reader_name: Tophat NFC reader
+# G-code to run when a tag names a spool, for printers without the dashboard. {spool_id} and {uid} are filled in.
+# With a filament changer, for example: SET_NEXT_SPOOL_ID SPOOL_ID={spool_id}
+on_spool_gcode:
+# Run that G-code while printing or paused as well. Off by default.
+gcode_while_printing: no
