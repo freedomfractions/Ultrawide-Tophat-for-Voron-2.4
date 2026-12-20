@@ -16,7 +16,7 @@ A printed tophat for the **Voron 2.4** that holds a **Waveshare 11.9" ultrawide 
 
 Each guide is complete on its own: what to print, what to buy, and how to put it together.
 
-**STLs and STEP files:** download them from [Printables](https://www.printables.com/model/1966397-voron-ultrawide-touchscreen-tophat). Every STL starts with `Shared_`, `350_` or `300_`, so you can tell which size it's for.
+**STLs and STEP files:** download them from [Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24). Every STL starts with `Shared_`, `350_` or `300_`, so you can tell which size it's for.
 
 ## Bill of materials
 
@@ -26,7 +26,7 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 | Item | 350 | 300 |
 |---|---|---|
-| Printed parts ([Printables](https://www.printables.com/model/1966397-voron-ultrawide-touchscreen-tophat)) | 26 | 28 |
+| Printed parts ([Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24)) | 26 | 28 |
 
 ### Display and cables
 
@@ -95,7 +95,7 @@ See [dashboard/README.md](dashboard/README.md) for what it needs and how to set 
 | `images/` | Part renders |
 | `tools/` | `render_stls.py <STL folder>` rebuilds the renders from the Printables download (needs numpy and matplotlib) |
 
-The STEP assemblies for both sizes are on [Printables](https://www.printables.com/model/1966397-voron-ultrawide-touchscreen-tophat), next to the STLs. In them, some bodies have date-stamp names from the Fusion export: glass clips, hood, bezel, bowtie keys and bulkhead. `Profile_Back` in the STEP is `Profile_Plain`.
+The STEP assemblies for both sizes are on [Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24), next to the STLs. In them, some bodies have date-stamp names from the Fusion export: glass clips, hood, bezel, bowtie keys and bulkhead. `Profile_Back` in the STEP is `Profile_Plain`.
 
 ## Credits and license
 
