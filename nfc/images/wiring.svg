@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="900" height="470" fill="#ffffff"/>
+<rect x="30" y="40" width="300" height="400" rx="8" fill="#1d4f91" stroke="#123461" stroke-width="2"/>
+<rect x="52" y="62" width="176" height="356" rx="14" fill="none" stroke="#c98b4a" stroke-width="3"/>
+<rect x="62" y="72" width="156" height="336" rx="14" fill="none" stroke="#c98b4a" stroke-width="3"/>
+<rect x="72" y="82" width="136" height="316" rx="14" fill="none" stroke="#c98b4a" stroke-width="3"/>
+<rect x="82" y="92" width="116" height="296" rx="14" fill="none" stroke="#c98b4a" stroke-width="3"/>
+<text x="140" y="238" fill="#ffffff" font-size="15" text-anchor="middle" font-weight="600">PN5180</text>
+<text x="140" y="258" fill="#dfe8f5" font-size="11" text-anchor="middle">antenna loop:</text>
+<text x="140" y="273" fill="#dfe8f5" font-size="11" text-anchor="middle">no metal within 10 mm</text>
+<text x="30" y="28" fill="#222" font-size="14" font-weight="600">PN5180 module (pin order varies by seller)</text>
+<rect x="560" y="40" width="150" height="300" rx="8" fill="#2b2b2b" stroke="#111" stroke-width="2"/>
+<rect x="612" y="30" width="46" height="16" rx="5" fill="#9a9a9a"/>
+<text x="560" y="22" fill="#222" font-size="14" font-weight="600">XIAO ESP32-S3</text>
+<line x1="330" y1="74" x2="560" y2="74" stroke="#d62728" stroke-width="3.5"/>
+<circle cx="330" cy="74" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="74" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="78" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">5V</text>
+<text x="572" y="78" fill="#ffffff" font-size="12">5V</text>
+<line x1="330" y1="102" x2="560" y2="102" stroke="#ff7f0e" stroke-width="3.5"/>
+<circle cx="330" cy="102" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="102" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="106" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">3.3V</text>
+<text x="572" y="106" fill="#ffffff" font-size="12">3V3</text>
+<line x1="330" y1="130" x2="560" y2="130" stroke="#222222" stroke-width="3.5"/>
+<circle cx="330" cy="130" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="130" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="134" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">GND</text>
+<text x="572" y="134" fill="#ffffff" font-size="12">GND</text>
+<line x1="330" y1="158" x2="560" y2="158" stroke="#1f77b4" stroke-width="3.5"/>
+<circle cx="330" cy="158" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="158" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="162" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">SCK</text>
+<text x="572" y="162" fill="#ffffff" font-size="12">D8 · GPIO7</text>
+<line x1="330" y1="186" x2="560" y2="186" stroke="#2ca02c" stroke-width="3.5"/>
+<circle cx="330" cy="186" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="186" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="190" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">MISO</text>
+<text x="572" y="190" fill="#ffffff" font-size="12">D9 · GPIO8</text>
+<line x1="330" y1="214" x2="560" y2="214" stroke="#9467bd" stroke-width="3.5"/>
+<circle cx="330" cy="214" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="214" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="218" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">MOSI</text>
+<text x="572" y="218" fill="#ffffff" font-size="12">D10 · GPIO9</text>
+<line x1="330" y1="242" x2="560" y2="242" stroke="#8c564b" stroke-width="3.5"/>
+<circle cx="330" cy="242" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="242" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="246" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">NSS</text>
+<text x="572" y="246" fill="#ffffff" font-size="12">D0 · GPIO1</text>
+<line x1="330" y1="270" x2="560" y2="270" stroke="#e377c2" stroke-width="3.5"/>
+<circle cx="330" cy="270" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="270" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="274" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">BUSY</text>
+<text x="572" y="274" fill="#ffffff" font-size="12">D1 · GPIO2</text>
+<line x1="330" y1="298" x2="560" y2="298" stroke="#7f7f7f" stroke-width="3.5"/>
+<circle cx="330" cy="298" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="298" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="302" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">RST</text>
+<text x="572" y="302" fill="#ffffff" font-size="12">D3 · GPIO4</text>
+<line x1="330" y1="326" x2="560" y2="326" stroke="#17becf" stroke-width="3.5" stroke-dasharray="7 5"/>
+<circle cx="330" cy="326" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<circle cx="560" cy="326" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="330" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">IRQ</text>
+<text x="572" y="330" fill="#ffffff" font-size="12">D4 · GPIO5</text>
+<text x="445" y="320" fill="#17808c" font-size="11" text-anchor="middle">optional</text>
+<circle cx="330" cy="354" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="358" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">GPIO</text>
+<text x="345" y="358" fill="#888" font-size="12">not connected</text>
+<circle cx="330" cy="382" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="386" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">AUX</text>
+<text x="345" y="386" fill="#888" font-size="12">not connected</text>
+<circle cx="330" cy="410" r="5" fill="#e8c34a" stroke="#7a6418"/>
+<text x="318" y="414" fill="#ffffff" font-size="12" text-anchor="end" font-weight="600">REQ</text>
+<text x="345" y="414" fill="#888" font-size="12">not connected</text>
+<text x="745" y="22" fill="#222" font-size="13" font-weight="600">Top view, USB up</text>
+<rect x="752" y="44" width="126" height="196" rx="10" fill="#2b2b2b" stroke="#111" stroke-width="2"/>
+<rect x="795" y="36" width="40" height="16" rx="5" fill="#9a9a9a"/>
+<circle cx="752" cy="72" r="7" fill="#8c564b" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="76" fill="#ffffff" font-size="11" text-anchor="start">D0</text>
+<circle cx="878" cy="72" r="7" fill="#d62728" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="76" fill="#ffffff" font-size="11" text-anchor="end">5V</text>
+<circle cx="752" cy="97" r="7" fill="#e377c2" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="101" fill="#ffffff" font-size="11" text-anchor="start">D1</text>
+<circle cx="878" cy="97" r="7" fill="#222222" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="101" fill="#ffffff" font-size="11" text-anchor="end">GND</text>
+<circle cx="752" cy="122" r="7" fill="#555" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="126" fill="#8a8a8a" font-size="11" text-anchor="start">D2</text>
+<circle cx="878" cy="122" r="7" fill="#ff7f0e" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="126" fill="#ffffff" font-size="11" text-anchor="end">3V3</text>
+<circle cx="752" cy="147" r="7" fill="#7f7f7f" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="151" fill="#ffffff" font-size="11" text-anchor="start">D3</text>
+<circle cx="878" cy="147" r="7" fill="#9467bd" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="151" fill="#ffffff" font-size="11" text-anchor="end">D10</text>
+<circle cx="752" cy="172" r="7" fill="#17becf" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="176" fill="#ffffff" font-size="11" text-anchor="start">D4</text>
+<circle cx="878" cy="172" r="7" fill="#2ca02c" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="176" fill="#ffffff" font-size="11" text-anchor="end">D9</text>
+<circle cx="752" cy="197" r="7" fill="#555" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="201" fill="#8a8a8a" font-size="11" text-anchor="start">D5</text>
+<circle cx="878" cy="197" r="7" fill="#1f77b4" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="201" fill="#ffffff" font-size="11" text-anchor="end">D8</text>
+<circle cx="752" cy="222" r="7" fill="#555" stroke="#e8c34a" stroke-width="2"/>
+<text x="764" y="226" fill="#8a8a8a" font-size="11" text-anchor="start">D6</text>
+<circle cx="878" cy="222" r="7" fill="#555" stroke="#e8c34a" stroke-width="2"/>
+<text x="866" y="226" fill="#8a8a8a" font-size="11" text-anchor="end">D7</text>
+<text x="815" y="262" fill="#444" font-size="11" text-anchor="middle">D2 is skipped:</text>
+<text x="815" y="277" fill="#444" font-size="11" text-anchor="middle">strapping pin</text>
+<text x="815" y="297" fill="#444" font-size="11" text-anchor="middle">D5-D7 free for an</text>
+<text x="815" y="312" fill="#444" font-size="11" text-anchor="middle">LED or buzzer</text>
+<text x="560" y="370" fill="#444" font-size="12">USB-C to the USB hub: power + data</text>
+<text x="560" y="390" fill="#444" font-size="12">Logic is 3.3 V on both boards: no level shifter</text>
+</svg>
