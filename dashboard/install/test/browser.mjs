@@ -2003,6 +2003,22 @@ try {
       await ev(`printer.gcode('SET_NEXT_SPOOL_ID')`);
       await sleep(300);
       ok('spools: and a clear is followed too', (await ev('SP.queued')) === null);
+      // a restart of the screen: the queue comes back from Moonraker's console history
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=4')`);
+      await sleep(200);
+      await ev(`SP.queued=null;SP.heard=false;spKlipperReady(true)`);
+      await sleep(300);
+      ok('spools: after a restart it reads the queue back', (await ev('SP.queued')) == 4);
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=2')`);
+      await sleep(200);
+      await ev(`SP.queued=null;SP.heard=false;spKlipperReady(true)`);
+      await sleep(300);
+      ok('spools: unless a lane took it already', (await ev('SP.queued')) === null);
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=4')`);
+      await sleep(200);
+      await ev(`spKlipperReady(false)`);
+      ok('spools: a Klipper restart forgets it', (await ev('SP.queued')) === null);
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID')`);
       await ev(`printer.tap('04A1B2C3D4E5F6')`);
       await sleep(400);
       ok('spools: a spool in a lane is only shown', !/SPOOL_ID=10/.test(await log()));

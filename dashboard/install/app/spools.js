@@ -45,6 +45,7 @@ const SP = {
   was: null, // what that replaced, so Undo can put it back
   active: null, // a single-spool printer: Moonraker's active spool (spActiveSet)
   wasActive: null, // the one before it, for Undo
+  heard: false, // AFC has answered a SET_NEXT_SPOOL_ID since the screen started
   wiz: null,
   where: 'all',
   mat: '',
@@ -287,15 +288,46 @@ async function spQueue(id, quiet) {
 // AFC answers every SET_NEXT_SPOOL_ID, from this screen or anywhere else (a phone scan, a macro):
 // "Spool ID set for next load: '10'" or "Spool ID '2' being overwritten for next load: '10'".
 // That is the only way to learn what it has queued, so the card follows those lines.
+const SP_AFC_SAYS =
+  /Spool ID (?:'(\d+)' being overwritten for next load|set for next load): '(\w+)'/;
 function spAfcSays(line) {
-  const m = /Spool ID (?:'(\d+)' being overwritten for next load|set for next load): '(\w+)'/.exec(
-    String(line || '')
-  );
+  const m = SP_AFC_SAYS.exec(String(line || ''));
   if (!m) return;
+  SP.heard = true;
   const now = /^\d+$/.test(m[2]) ? +m[2] : null,
     was = m[1] ? +m[1] : null;
   SP.was = now && was && was != now ? was : null;
   SP.queued = now;
+  draw();
+}
+// After a restart of the screen, the last of those answers in Moonraker's console history says what is
+// queued. A Klipper restart typed after it means AFC forgot it. Moonraker's own restart empties the history.
+async function spQueueRead() {
+  if (!spAfc() || SP.heard) return;
+  try {
+    const g = (await printer.rpc('server.gcode_store', { count: 1000 })).gcode_store || [];
+    let id;
+    for (const x of g) {
+      const m = x.type == 'response' && SP_AFC_SAYS.exec(x.message || '');
+      if (m) id = /^\d+$/.test(m[2]) ? +m[2] : null;
+      else if (
+        x.type == 'command' &&
+        /^\s*(FIRMWARE_RESTART|RESTART|SAVE_CONFIG)\b/i.test(x.message || '')
+      )
+        id = null;
+    }
+    if (SP.heard || id === undefined) return; // a newer answer came in meanwhile, or nothing to go on
+    SP.queued = id && !spLaneOf(id) ? id : null; // a lane holding it took it already
+    draw();
+  } catch (e) {
+    // no history: the queue shows as not set
+  }
+}
+// Klipper is ready: at the screen's start, read the history; later, Klipper restarted and AFC has nothing queued.
+function spKlipperReady(starting) {
+  if (starting) return spQueueRead();
+  SP.queued = SP.was = null;
+  SP.heard = true;
   draw();
 }
 // Undo puts back what AFC had before, not nothing.

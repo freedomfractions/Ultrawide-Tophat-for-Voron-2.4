@@ -201,7 +201,7 @@ Before it changes anything, the card asks when:
 | A tap would replace the queued spool, or the one in use | It names that spool: keep it, or use the new one |
 | A new spool looks like one you have | Same filament, full, never used, no tag: is it the same roll? |
 
-AFC doesn't report its next spool, so the card follows what AFC answers each time it is set, from the screen or anywhere else. A spool queued while the screen was off shows as not set until the next change.
+AFC doesn't report its next spool, so the card follows what AFC answers each time it is set, from the screen or anywhere else. After a restart of the screen it reads AFC's last answer back from Moonraker's console history. That history is gone after Moonraker restarts or the Pi reboots, and a Klipper restart makes AFC forget the spool: then it shows as not set.
 
 ## What is locked when
 

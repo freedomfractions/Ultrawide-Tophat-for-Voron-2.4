@@ -565,12 +565,15 @@ window.DEMO = (() => {
         const was = next;
         next = x[1] ? +x[1] : null;
         // what AFC answers (AFC_spool.py)
-        emit(
-          'notify_gcode_response',
-          was
-            ? `Spool ID '${was}' being overwritten for next load: '${next}'`
-            : `Spool ID set for next load: '${next}'`
-        );
+        const say = was
+          ? `Spool ID '${was}' being overwritten for next load: '${next}'`
+          : `Spool ID set for next load: '${next}'`;
+        (D.console = D.console || []).push({
+          message: say,
+          time: Date.now() / 1000,
+          type: 'response',
+        });
+        emit('notify_gcode_response', say);
       }
       if ((x = g.match(/^SET_SPOOL_ID LANE=(\S+) SPOOL_ID=(\d+)/))) {
         const s = SPOOLS.find(y => y.id == x[2]);

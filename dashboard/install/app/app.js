@@ -2079,12 +2079,14 @@ async function ready() {
           .filter(q => q[1] != null);
     }
     tick();
+    spKlipperReady(starting);
   } catch (e) {
     fail(e);
   }
   tick();
 }
-let retryTimer;
+let retryTimer,
+  starting = false; // the screen is connecting: Klipper was ready before it, not just now
 async function info() {
   clearTimeout(retryTimer);
   try {
@@ -2136,7 +2138,9 @@ async function start() {
   } // null = not set up
   spReader();
   spActiveRead();
+  starting = true;
   await info();
+  starting = false;
   getFiles();
   getPics();
 }
