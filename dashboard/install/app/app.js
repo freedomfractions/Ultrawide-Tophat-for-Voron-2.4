@@ -2135,6 +2135,7 @@ async function start() {
     spoolman = null;
   } // null = not set up
   spReader();
+  spActiveRead();
   await info();
   getFiles();
   getPics();
@@ -2178,6 +2179,7 @@ printer
     spoolman = s.spoolman_connected;
     draw();
   })
+  .on('notify_active_spool_set', spActiveSet)
   .on('notify_agent_event', spEvent)
   .on('notify_klippy_ready', info)
   .on('notify_klippy_shutdown', () => {

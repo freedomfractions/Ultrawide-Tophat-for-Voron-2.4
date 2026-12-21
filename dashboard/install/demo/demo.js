@@ -147,7 +147,8 @@ window.DEMO = (() => {
     archived: !!archived,
     tags: tags.map(uid => ({ uid, format: 'ntag', added: day(40) })),
   }));
-  let next = null;
+  let next = null, // AFC's next spool
+    active = null; // Moonraker's active spool
   const nope = (status_code, message) => ({ response: null, error: { status_code, message } });
   const spoolmanCall = (method, path, body) => {
     let m;
@@ -427,6 +428,14 @@ window.DEMO = (() => {
           emit('demo_log');
         }
         return r;
+      }
+      if (m == 'server.spoolman.get_spool_id') return { spool_id: active };
+      if (m == 'server.spoolman.post_spool_id') {
+        active = p.spool_id || null;
+        this.log.push(`Moonraker active spool: ${active ? '#' + active : 'none'}`);
+        emit('demo_log');
+        emit('notify_active_spool_set', { spool_id: active });
+        return { spool_id: active };
       }
       if (m == 'server.extensions.list')
         return { agents: [{ name: 'tophat-nfc', version: 'demo', type: 'agent', url: '' }] };

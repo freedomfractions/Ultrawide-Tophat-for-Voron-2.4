@@ -1982,6 +1982,24 @@ try {
         'spools: undo puts the old one back',
         /SET_NEXT_SPOOL_ID SPOOL_ID=3$/m.test(await log()) && (await ev('SP.queued')) == 3
       );
+      // a tap never replaces a queued spool without asking
+      await ev(
+        `printer.rpc('server.spoolman.proxy',{request_method:'POST',path:'/v1/spool/4/tag',body:{uid:'04AAAA00000004',format:'ntag'}})`
+      );
+      await ev(`printer.tap('04AAAA00000004')`);
+      await sleep(400);
+      ok(
+        'spools: a tap asks before replacing the queue',
+        /#3 is queued already/.test(await ev(`$('#pop').textContent`))
+      );
+      await tap('#pop [data-i="0"]');
+      await sleep(300);
+      ok('spools: Keep keeps it', (await ev('SP.queued')) == 3);
+      await ev(`printer.tap('04AAAA00000004')`);
+      await sleep(400);
+      await tap('#pop [data-i="1"]');
+      await sleep(400);
+      ok('spools: and yes replaces it', (await ev('SP.queued')) == 4);
       await ev(`printer.gcode('SET_NEXT_SPOOL_ID')`);
       await sleep(300);
       ok('spools: and a clear is followed too', (await ev('SP.queued')) === null);
@@ -2103,6 +2121,68 @@ try {
         await ev('problems().join()')
       );
       if (kind == 'basic') {
+        // one spool, no AFC: a tap makes it Moonraker's active spool
+        const txt = () => ev(`card('spools').textContent`),
+          lg = () => ev('printer.log.join("\\n")');
+        await ev(`printer.scene('idle');tick();auto=false;open=[];paint()`);
+        await sleep(300);
+        await tap('#rail [data-tog="spools"]');
+        await sleep(400);
+        ok(
+          'one spool: shows what the printer uses',
+          /The printer is usingno spool set/.test(await txt())
+        );
+        await ev(`printer.tap('04D2D2E1F0A9C1')`);
+        await sleep(400);
+        ok(
+          'one spool: a tap makes it active',
+          /active spool: #2$/m.test(await lg()) && (await ev('SP.active')) == 2
+        );
+        ok('one spool: and says so', /The printer is using this spool/.test(await txt()));
+        await ev(`printer.tap('04A1B2C3D4E5F6')`);
+        await sleep(400);
+        ok(
+          'one spool: asks before replacing it',
+          /The printer is using #2/.test(await ev(`$('#pop').textContent`))
+        );
+        await tap('#pop [data-i="1"]');
+        await sleep(400);
+        ok('one spool: names the one before', /instead of #2/.test(await txt()));
+        await tap('#scr [data-sp="undouse"]');
+        await sleep(400);
+        ok('one spool: undo goes back', (await ev('SP.active')) == 2);
+        await ev(`printer.scene('printing');tick()`);
+        await sleep(400);
+        await ev(`printer.tap('04A1B2C3D4E5F6')`);
+        await sleep(400);
+        ok(
+          'one spool: asks mid-print',
+          /Switch to #10 mid-print/.test(await ev(`$('#pop').textContent`))
+        );
+        await tap('#pop [data-i="0"]');
+        await sleep(300);
+        ok('one spool: and No keeps it', (await ev('SP.active')) == 2);
+        await ev(`printer.scene('idle');tick()`);
+        await sleep(300);
+        await ev(`printer.tap('04BEEF00C0FFEE')`);
+        await sleep(400);
+        await tap(`#scr [data-sp="define"]`);
+        await tap(`#scr [data-sp="fil"][data-v="5"]`);
+        await tap(`#scr [data-sp="amt"][data-v="500"]`);
+        await tap(`#scr [data-sp="to3"]`);
+        ok('one spool: a new spool asks if it goes on now', /putting on now/.test(await txt()));
+        await tap(`#scr [data-sp="savenext"]`);
+        await sleep(500);
+        ok(
+          'one spool: and uses it',
+          (await ev('SP.active')) == (await ev('Math.max(...SP.spools.map(x=>x.id))'))
+        );
+        // another filament changer (Happy Hare): leave the active spool alone
+        await ev(`objects.push('mmu');SP.active=null;printer.tap('04D2D2E1F0A9C1')`);
+        await sleep(400);
+        ok('other changer: a tap changes nothing', (await ev('SP.active')) === null);
+        await ev(`objects.splice(objects.indexOf('mmu'),1)`);
+        await ev(`spGiveBack();open=[];paint()`);
         await ev(
           `printer.scene('idle');tick();open=['lights','tune','move','macros'];touched();paint()`
         );

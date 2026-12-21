@@ -1,6 +1,6 @@
 // Talks to Moonraker. In read-only mode nothing that could change the printer ever leaves this file.
 const READS =
-  /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|machine\.update\.status|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
+  /^(server\.(info|gcode_store|spoolman\.(status|get_spool_id)|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|machine\.update\.status|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
 // Spoolman and the NFC reader: only looking. A GET through the proxy, the reader's status.
 const READ_ONLY_OK = (m, p) =>
   READS.test(m) ||

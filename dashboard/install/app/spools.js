@@ -43,6 +43,8 @@ const SP = {
   sel: null,
   queued: null, // the spool AFC's next load gets, from its replies to SET_NEXT_SPOOL_ID (spAfcSays)
   was: null, // what that replaced, so Undo can put it back
+  active: null, // a single-spool printer: Moonraker's active spool (spActiveSet)
+  wasActive: null, // the one before it, for Undo
   wiz: null,
   where: 'all',
   mat: '',
@@ -139,6 +141,10 @@ const spEmpty = s =>
   s.spool_weight ?? spFil(s).spool_weight ?? spVen(spFil(s)).empty_spool_weight ?? null;
 const spLaneOf = id => lanes().find(l => l.spool_id == id);
 const spAfc = () => objects.includes('AFC');
+// Another filament changer (Happy Hare) keeps its own spool per gate: the card leaves the active spool alone there.
+const spOther = () => !spAfc() && objects.some(o => o == 'mmu' || o == 'ercf');
+// One spool on the printer: Moonraker's active spool is what the filament gets counted on.
+const spOne = () => !spAfc() && !spOther();
 const spTagShort = u => (u && u.length > 8 ? u.slice(0, 4) + '…' + u.slice(-4) : u || '');
 const spHolder = uid =>
   SP.spools.find(s => (s.tags || []).some(t => t.uid.toUpperCase() == uid.toUpperCase()));
@@ -227,11 +233,40 @@ function spTag(t) {
           ['Put it on a new spool', () => spGo('newtag'), 'go'],
         ]
       );
-    if (spAfc() && !spLaneOf(id) && SP.queued != id) spQueue(id, true);
-    return;
+    return spTapUse(id);
   }
   spGo('newtag');
   if (!SP.got) spGet();
+}
+// A tap sets the spool at once when nothing is set. It never replaces one without asking:
+// the spool queued for AFC's next lane, or the one a single-spool printer is using.
+function spTapUse(id) {
+  const s = spById(id),
+    name = s ? spName(s) : `spool #${id}`;
+  if (spAfc()) {
+    if (spLaneOf(id) || SP.queued == id) return;
+    if (!SP.queued) return spQueue(id, true);
+    const q = spById(SP.queued);
+    return spAsk(
+      `#${SP.queued} is queued already`,
+      `${q ? spName(q) : 'Spool #' + SP.queued} goes into the next lane you load. Load ${name} next instead?`,
+      [
+        [`Keep #${SP.queued}`, () => 0],
+        [`Load #${id} next`, () => spQueue(id, true), 'go'],
+      ]
+    );
+  }
+  if (!spOne() || SP.active == id) return;
+  if (!SP.active || printing() || paused()) return spUseNow(id, true); // mid-print it asks its own question
+  const a = spById(SP.active);
+  spAsk(
+    `The printer is using #${SP.active}`,
+    `${a ? `${spName(a)}, ${spLeft(a)} g left` : 'Spool #' + SP.active}. Put ${name} on instead?`,
+    [
+      [`Keep #${SP.active}`, () => 0],
+      [`Use #${id}`, () => spUseNow(id, true), 'go'],
+    ]
+  );
 }
 const spFmt = t => (t.tech == 'nfc-v' ? null : 'ntag');
 
@@ -276,14 +311,48 @@ async function spUnqueue() {
     fail(e);
   }
 }
-async function spUseNow(id) {
+// Moonraker's active spool, read at the start and followed through notify_active_spool_set.
+async function spActiveRead() {
   try {
-    await printer.rpc('server.spoolman.post_spool_id', { spool_id: id });
-    say(`Spool #${id} is in use`);
+    const r = await printer.rpc('server.spoolman.get_spool_id');
+    SP.active = (r && r.spool_id) || null;
+    draw();
   } catch (e) {
-    fail(e);
+    // no [spoolman] in moonraker.conf
   }
 }
+function spActiveSet(p) {
+  const id = (p && p.spool_id) || null;
+  if (id == SP.active) return;
+  SP.wasActive = SP.active;
+  SP.active = id;
+  draw();
+}
+// Make a spool (or none) the one the printer uses. Mid-print it asks: the rest of the print counts on it.
+function spUseNow(id, quiet) {
+  const go = async () => {
+    try {
+      await printer.rpc('server.spoolman.post_spool_id', id ? { spool_id: id } : {});
+      spActiveSet({ spool_id: id });
+      if (!quiet) spNote(id ? `The printer is using #${id}` : 'No spool set');
+    } catch (e) {
+      fail(e);
+    }
+  };
+  if (!(printing() || paused()) || SP.active == id) return go();
+  const s = id && spById(id),
+    was = SP.active && spById(SP.active);
+  spAsk(
+    id ? `Switch to #${id} mid-print?` : 'Clear the spool mid-print?',
+    `The rest of this print's filament will count on ${s ? spName(s) : id ? '#' + id : 'no spool'}` +
+      `${was ? `, not on #${was.id} ${spName(was)}` : ''}. Only if you changed the spool.`,
+    [
+      ['Cancel', () => 0],
+      [id ? `Use #${id}` : 'Clear it', go, 'warn'],
+    ]
+  );
+}
+const spUndoActive = () => spUseNow(SP.wasActive, true);
 function spToLane(id, laneId) {
   const l = lanes().find(x => x.id == laneId),
     had = l && l.spool_id && l.spool_id != id && spById(l.spool_id);
@@ -362,6 +431,16 @@ async function spLink(id, uid, fmt) {
 }
 function spAskNext(id, head) {
   const l = spLaneOf(id);
+  if (spOne() && SP.active != id)
+    return spAsk(
+      head,
+      `Is ${spName(spById(id))} the spool on the printer now? Then its filament gets counted on it.`,
+      [
+        ['No, not now', () => 0],
+        ['Yes, use it now', () => spUseNow(id, true), 'go'],
+      ],
+      1
+    );
   if (!spAfc()) return spNote(head);
   if (l) return spNote(`${head}. It's in ${laneName(l).toLowerCase()} already.`);
   spAsk(
@@ -537,6 +616,13 @@ function spReaderBox() {
         `<div class="dim">Check its USB cable. Spools still work by hand.</div></div></div>`;
 }
 function spNextBox() {
+  if (spOne()) {
+    const a = SP.active && spById(SP.active);
+    return a
+      ? `<div class="sp-next">${spArt(a)}<div class="cut" style="flex:1"><small>The printer is using</small>` +
+          `<b class="cut">#${a.id} ${esc(spName(a))}</b></div>${spBtn('unuse', icon('x'), { cls: 'sp-x' })}</div>`
+      : `<div class="sp-next"><div><small>The printer is using</small><span class="dim">${SP.active ? '#' + SP.active : 'no spool set'}</span></div></div>`;
+  }
   if (!spAfc()) return '';
   const q = SP.queued && spById(SP.queued);
   return q
@@ -566,16 +652,24 @@ function spSpoolView() {
     `${(s.tags || []).map(t => `<span class="sp-pill tg">${icon('nfc')}${esc(spTagShort(t.uid))}</span>`).join('') || '<span class="sp-pill w">No tag</span>'}` +
     `${s.archived ? '<span class="sp-pill w">Used up</span>' : ''}</div>` +
     `<div class="dim">${[f.settings_extruder_temp && f.settings_extruder_temp + '° nozzle', f.settings_bed_temp && f.settings_bed_temp + '° bed', spLastUse(s)].filter(Boolean).join(' · ')}</div>`;
-  const main = !spAfc()
-    ? spBtn('use', 'Use this spool', { v: s.id, cls: 'go' })
-    : l || q || s.archived
-      ? ''
-      : spBtn('queue', 'Load it next', { v: s.id, cls: 'go' });
+  const on = spOne() && SP.active == s.id;
+  const main = spOther()
+    ? '<span class="dim" style="align-self:center">Set it in your filament changer</span>'
+    : spOne()
+      ? on || s.archived
+        ? ''
+        : spBtn('use', 'Use this spool', { v: s.id, cls: 'go' })
+      : l || q || s.archived
+        ? ''
+        : spBtn('queue', 'Load it next', { v: s.id, cls: 'go' });
   const was = q && SP.was && spById(SP.was);
   const banner = q
     ? `<div class="sp-banner">${icon('ok')}<span class="cut">Goes into the next lane you load` +
       `${SP.was ? `, instead of #${SP.was}${was ? ' ' + esc(spName(was)) : ''}` : ''}</span>${spBtn('undoq', 'Undo')}</div>`
-    : '';
+    : on
+      ? `<div class="sp-banner">${icon('ok')}<span class="cut">The printer is using this spool` +
+        `${SP.wasActive ? `, instead of #${SP.wasActive}${spById(SP.wasActive) ? ' ' + esc(spName(spById(SP.wasActive))) : ''}` : ''}</span>${spBtn('undouse', 'Undo')}</div>`
+      : '';
   const art = `<div class="sp-big">${spArt(s)}<b>${spLeft(s)} g</b><small class="dim">of ${Math.round(spFull(s))} g</small></div>`;
   if (!spBig())
     return `${banner}<div class="sp-one">${art}<div class="col">${head}<div class="r" style="margin-top:auto">${main}${spBtn('more', 'More')}</div></div></div>`;
@@ -650,7 +744,7 @@ function spTile(s) {
   return (
     `<button class="sp-tile" data-sp="open" data-v="${s.id}">${spArt(s)}<span class="sp-t"><b>${esc(spName(s))}</b>` +
     `<small>#${s.id} · ${esc(spFil(s).material || '')} · ${spLeft(s)} g</small><span class="sp-meta">` +
-    `${l ? `<span class="sp-pill inl">${esc(laneName(l))}</span>` : ''}${SP.queued == s.id ? '<span class="sp-pill q">Next</span>' : ''}` +
+    `${l ? `<span class="sp-pill inl">${esc(laneName(l))}</span>` : ''}${SP.queued == s.id ? '<span class="sp-pill q">Next</span>' : ''}${spOne() && SP.active == s.id ? '<span class="sp-pill q">In use</span>' : ''}` +
     `${(s.tags || []).length ? `<span class="sp-pill tg">${icon('nfc')}</span>` : ''}</span></span></button>`
   );
 }
@@ -779,9 +873,9 @@ function spDefineView() {
         ? `<div class="sp-banner w">${icon('warn')}<span><b>#${dup.id} looks the same:</b> same filament, full, never used, no tag. The same roll?</span>` +
           `${spBtn('usedup2', `Yes, use #${dup.id}`, { v: dup.id })}${spBtn('dupok', 'No, another')}</div>`
         : '') +
-      `<b style="margin-top:auto;font-size:17px">${spAfc() ? "Is this the next spool you're loading?" : '&nbsp;'}</b><div class="r">` +
-      (spAfc()
-        ? `${spBtn('save', 'No, just save it', { off: dup && !w.dupOk })}${spBtn('savenext', 'Yes: save, and load it next', { cls: 'go', off: dup && !w.dupOk })}`
+      `<b style="margin-top:auto;font-size:17px">${spAfc() ? "Is this the next spool you're loading?" : spOne() ? "Is this the spool you're putting on now?" : '&nbsp;'}</b><div class="r">` +
+      (spAfc() || spOne()
+        ? `${spBtn('save', 'No, just save it', { off: dup && !w.dupOk })}${spBtn('savenext', spAfc() ? 'Yes: save, and load it next' : 'Yes: save, and use it now', { cls: 'go', off: dup && !w.dupOk })}`
         : spBtn('save', 'Save the spool', { cls: 'go', off: dup && !w.dupOk })) +
       `</div>`;
   }
@@ -836,7 +930,7 @@ async function spSaveSpool(next) {
     SP.sel = s.id;
     spGo('spool');
     await spGet(true);
-    if (next) spQueue(s.id, true);
+    if (next) spAfc() ? spQueue(s.id, true) : spUseNow(s.id, true);
     spNote(`Spool #${s.id} saved${w.uid ? ', tag linked' : ''}`);
   } catch (e) {
     fail(e);
@@ -883,6 +977,8 @@ function spoolsTap(d) {
     unqueue: spUnqueue,
     undoq: spUndoQueue,
     use: () => spUseNow(+v),
+    unuse: () => spUseNow(null),
+    undouse: spUndoActive,
     lane: () => spToLane(SP.sel, v),
     linkold: () => spLink(SP.tag.content.spool_id, SP.tag.uid, spFmt(SP.tag)),
     weigh: () => spWeigh(s),
