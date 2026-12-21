@@ -2774,6 +2774,7 @@ const Conf = (() => {
       bg: /^(none)?$/i.test(one('background').image || '') ? '' : one('background').image,
       clock: yes(one('background').clock, true),
       rest: yes(one('background').when_asleep, true),
+      awake: num(one('background').awake_after_touch, 300, 30, 3600),
       under: num(one('background').behind_cards, 0, 0, 100),
       show: pick(t.show, 'show'),
       graph: pick(t.graph, 'graph'),
@@ -2787,6 +2788,7 @@ const Conf = (() => {
         cpu: num(one('cameras').slow_down_cpu, 70, 20, 100),
         temp: num(one('cameras').slow_down_temp, 75, 50, 90),
       },
+      spFull: yes(one('spools').full_screen, true),
       con: {
         side: /^left$/i.test(one('console').keyboard || '') ? 'left' : 'right',
         size: /^full$/i.test(one('console').keyboard_size || '') ? 'full' : 'half',
@@ -3173,6 +3175,7 @@ image: columns                # one of those, none (hexagons), or a picture of y
 clock: yes                    # time, date and what the printer is doing
 behind_cards: 25              # the same picture, faint, behind the cards too: 25 is faint, 50 medium, 100 strong, 0 is off
 when_asleep: yes              # also show it when Klipper's idle timeout has passed, or the connection is lost. Tap to get the cards back
+awake_after_touch: 300        # seconds the cards stay after your last touch, while the printer sleeps
 
 # ---------------------------------------------------------------- temperatures
 # show = number on the Temps card.  graph = line on the graph.
@@ -3229,6 +3232,9 @@ slow_down: yes                # fewer pictures while the printer's board is busy
 [console]
 keyboard: right               # the keyboard's side: right or left. Drag it by its grip to move it
 keyboard_size: half           # half leaves room for suggestions and the printer's answers, full = phone style
+
+[spools]
+full_screen: yes              # the Spools card takes the whole screen; closing it brings back the cards you had
 
 # ---------------------------------------------------------------- macros
 # Groups made in Mainsail are used as they are. Without any, all macros are listed.
@@ -3956,7 +3962,17 @@ window.DEMO = (() => {
       if ((x = g.match(/^set_case_leds_(on|off)/)))
         push({ 'neopixel case_leds': { color_data: [[x[1] == 'on' ? 1 : 0, 0, 0, 0]] } });
       if (g == 'G28') push({ toolhead: { homed_axes: 'xyz' } });
-      if ((x = g.match(/^SET_NEXT_SPOOL_ID(?: SPOOL_ID=(\d+))?/))) next = x[1] ? +x[1] : null;
+      if ((x = g.match(/^SET_NEXT_SPOOL_ID(?: SPOOL_ID=(\d+))?/))) {
+        const was = next;
+        next = x[1] ? +x[1] : null;
+        // what AFC answers (AFC_spool.py)
+        emit(
+          'notify_gcode_response',
+          was
+            ? `Spool ID '${was}' being overwritten for next load: '${next}'`
+            : `Spool ID set for next load: '${next}'`
+        );
+      }
       if ((x = g.match(/^SET_SPOOL_ID LANE=(\S+) SPOOL_ID=(\d+)/))) {
         const s = SPOOLS.find(y => y.id == x[2]);
         push({
@@ -6338,7 +6354,8 @@ const SP = {
   tag: null, // the tag the card is about (a "tag" event of the reader)
   view: 'home',
   sel: null,
-  queued: null, // AFC doesn't say which spool its next load gets, so the card remembers what it asked for
+  queued: null, // the spool AFC's next load gets, from its replies to SET_NEXT_SPOOL_ID (spAfcSays)
+  was: null, // what that replaced, so Undo can put it back
   wiz: null,
   where: 'all',
   mat: '',
@@ -6407,8 +6424,10 @@ function spEvent(m) {
   if (m.event == 'reader') {
     SP.agent = true;
     SP.reader = d;
-  } else if (m.event == 'tag') spTag(d);
-  else if (m.event == 'several') say('Two tags on the reader. Hold one spool at a time.');
+  } else if (m.event == 'tag') {
+    spBringUp();
+    spTag(d);
+  } else if (m.event == 'several') say('Two tags on the reader. Hold one spool at a time.');
   else if (m.event == 'reader_error') say('Reader: ' + (d.detail || d.error), 1);
   draw();
 }
@@ -6542,6 +6561,24 @@ async function spQueue(id, quiet) {
     fail(e);
     draw();
   }
+}
+// AFC answers every SET_NEXT_SPOOL_ID, from this screen or anywhere else (a phone scan, a macro):
+// "Spool ID set for next load: '10'" or "Spool ID '2' being overwritten for next load: '10'".
+// That is the only way to learn what it has queued, so the card follows those lines.
+function spAfcSays(line) {
+  const m = /Spool ID (?:'(\d+)' being overwritten for next load|set for next load): '(\w+)'/.exec(
+    String(line || '')
+  );
+  if (!m) return;
+  const now = /^\d+$/.test(m[2]) ? +m[2] : null,
+    was = m[1] ? +m[1] : null;
+  SP.was = now && was && was != now ? was : null;
+  SP.queued = now;
+  draw();
+}
+// Undo puts back what AFC had before, not nothing.
+function spUndoQueue() {
+  return SP.was ? spQueue(SP.was, true) : spUnqueue();
 }
 async function spUnqueue() {
   SP.queued = null;
@@ -6787,7 +6824,7 @@ function spoolsView(width) {
   const l = SP.queued && spLaneOf(SP.queued);
   if (l) {
     spNote(`${laneName(l)} got #${SP.queued}`);
-    SP.queued = null;
+    SP.queued = SP.was = null;
   }
   const back =
     SP.view == 'home'
@@ -6847,8 +6884,10 @@ function spSpoolView() {
     : l || q || s.archived
       ? ''
       : spBtn('queue', 'Load it next', { v: s.id, cls: 'go' });
+  const was = q && SP.was && spById(SP.was);
   const banner = q
-    ? `<div class="sp-banner">${icon('ok')}<span>Goes into the next lane you load</span>${spBtn('unqueue', 'Undo')}</div>`
+    ? `<div class="sp-banner">${icon('ok')}<span class="cut">Goes into the next lane you load` +
+      `${SP.was ? `, instead of #${SP.was}${was ? ' ' + esc(spName(was)) : ''}` : ''}</span>${spBtn('undoq', 'Undo')}</div>`
     : '';
   const art = `<div class="sp-big">${spArt(s)}<b>${spLeft(s)} g</b><small class="dim">of ${Math.round(spFull(s))} g</small></div>`;
   if (!spBig())
@@ -7155,6 +7194,7 @@ function spoolsTap(d) {
     more: spGrow,
     queue: () => spQueue(+v),
     unqueue: spUnqueue,
+    undoq: spUndoQueue,
     use: () => spUseNow(+v),
     lane: () => spToLane(SP.sel, v),
     linkold: () => spLink(SP.tag.content.spool_id, SP.tag.uid, spFmt(SP.tag)),
@@ -7274,6 +7314,40 @@ async function call(m, p, label) {
 
 // ---------- cards on the screen. The elements stay put, so the camera and graph never restart.
 const card = k => $(`.card[data-k=${k}]`);
+// With full_screen (the default) the Spools card has the screen to itself. What was there, and Auto, come back when it closes.
+let spBack = null;
+function spTakeOver() {
+  if (spBack) return;
+  spBack = { open, expanded, full, auto, layName, changed, cardWidths };
+  auto = false; // Auto would put its own cards back while you work
+  open = ['spools'];
+  expanded = new Set();
+  full = 'spools';
+  deck.scrollLeft = 0;
+}
+function spGiveBack() {
+  const b = spBack;
+  if (!b) return;
+  spBack = null;
+  ({ open, expanded, full, layName, changed, cardWidths } = b);
+  if (b.auto) {
+    auto = true;
+    applied = null; // pick the printer's layout again, now
+    arranged = 0;
+    return tick();
+  }
+  paint();
+}
+// A tag held to the reader wakes the screen and brings the Spools card up, unless a question is open.
+function spBringUp() {
+  if (popOn) return;
+  wake = Date.now() + prefs.awake * 1000;
+  if (!open.includes('spools')) {
+    if (prefs.spFull) spTakeOver();
+    else open.push('spools');
+  }
+  paint();
+}
 function build() {
   for (const k in CARD_SIZES) {
     const e = document.createElement('section');
@@ -7695,6 +7769,8 @@ function paint() {
     }
     if (k == 'spools') {
       const h = spHeader(t);
+      $('[data-full]', e).hidden = !!spBack; // it is full screen already, and only that
+      if (spBack) $('.hd [data-tog]', e).style.display = ''; // so ✕ closes it and brings the cards back
       setHTML($('.hd span', e), h.title);
       setHTML($('.hd i', e), h.extra);
     } else {
@@ -8724,9 +8800,13 @@ document.addEventListener('click', ev => {
   }
   if (ev.target.id == 'shade') return popOn == 'guide' ? 0 : shut();
   if (!ev.target.closest('#estop')) {
-    wake = Date.now() + Math.max(30, prefs.hold) * 1000;
+    wake = Date.now() + prefs.awake * 1000;
     if (rest) {
       const k = (ev.target.closest('[data-tog]') || { dataset: {} }).dataset.tog;
+      if (k == 'spools' && prefs.spFull && !spBack) {
+        spTakeOver();
+        return paint();
+      }
       if (k && !open.includes(k)) {
         open.push(k);
         touched();
@@ -8771,6 +8851,20 @@ document.addEventListener('click', ev => {
   if (d.pad) return heater(sensor(d.pad));
   if (d.params) return params(d.params);
   if (d.mac) return runMacro(d.mac);
+  if (d.tog && prefs.spFull && (spBack || (d.tog == 'spools' && !open.includes('spools')))) {
+    const k = d.tog;
+    if (!spBack) spTakeOver();
+    else {
+      spGiveBack();
+      if (k == 'spools') return;
+      if (open.includes(k)) {
+        paint();
+        return card(k).scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }
+      open.push(k);
+    }
+    return paint();
+  } // Spools alone, full screen: closing it, or tapping another card, brings back what was there
   if (d.tog && full && open.includes(d.tog)) {
     full = d.tog == full ? null : d.tog;
     arranged = Date.now();
@@ -9006,7 +9100,7 @@ function railDrop() {
     b = gesture.p.at(-1),
     v = performance.now() - b[0] > 80 ? 0 : (b[1] - a[1]) / Math.max(8, b[0] - a[0]),
     d = gesture.d || 0;
-  wake = Date.now() + Math.max(30, prefs.hold) * 1000;
+  wake = Date.now() + prefs.awake * 1000;
   slideTo(
     Math.abs(d) > pageStep() * 0.25 || (Math.abs(v) > 0.2 && Math.abs(d) > 12 && v * d > 0)
       ? -Math.sign(d)
@@ -9337,7 +9431,10 @@ printer
     }
     if (s.print_stats && s.print_stats.filename != null) getMeta();
   })
-  .on('notify_gcode_response', r => conAdd(r, 'r'))
+  .on('notify_gcode_response', r => {
+    conAdd(r, 'r');
+    spAfcSays(r);
+  })
   .on('notify_proc_stat_update', easeIn)
   .on('notify_cpu_throttled', s => {
     EASE.hot = (s || {}).bits & 15 ? 1 : 0;

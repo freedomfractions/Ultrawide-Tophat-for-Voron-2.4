@@ -173,10 +173,12 @@ Typed commands follow the same rules as the buttons, below. With `--controls no`
 
 ## Spools
 
+It opens full screen, by itself. Closing it, or tapping another card's button, brings back the cards you had, or Auto if it was on. Holding a spool to the reader opens it too, and wakes the screen. With `full_screen: no` under [`[spools]`](settings.md#spools) it is a card like the others.
+
 The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) through Moonraker, so it needs a `[spoolman]` section in moonraker.conf and nothing else. Spoolman 0.27 or newer also links NFC tags to spools.
 
 - **All spools:** filter by what is in AFC, not loaded, without a tag, used up, or by material. Tap one to open it.
-- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool) and **Used up**.
+- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool) and **Used up**.
 - **New spool:** pick the filament or make one (brand, material, colour), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
 - **Without AFC**, **Use this spool** makes it Moonraker's active spool instead.
 
@@ -197,7 +199,7 @@ Before it changes anything, the card asks when:
 | The tag is on a used-up spool | Show it, or put the tag on a new spool |
 | A new spool looks like one you have | Same filament, full, never used, no tag: is it the same roll? |
 
-The next spool is remembered by the screen, because AFC doesn't report it: after a restart of the screen it is shown as not set, though AFC may still have it.
+AFC doesn't report its next spool, so the card follows what AFC answers each time it is set, from the screen or anywhere else. A spool queued while the screen was off shows as not set until the next change.
 
 ## What is locked when
 
@@ -218,4 +220,4 @@ Right before a move, homing or a lane change, the screen asks the printer once m
 
 ## When the printer sleeps
 
-After Klipper's idle timeout, or 10 seconds without a connection, your picture and a clock take over. A tap brings the cards back. Errors are never covered.
+After Klipper's idle timeout, or 10 seconds without a connection, your picture and a clock take over. A tap brings the cards back, and they stay until you have left the screen alone for 5 minutes (`awake_after_touch` in [the settings](settings.md#background)). Errors are never covered.

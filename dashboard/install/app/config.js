@@ -166,6 +166,7 @@ const Conf = (() => {
       bg: /^(none)?$/i.test(one('background').image || '') ? '' : one('background').image,
       clock: yes(one('background').clock, true),
       rest: yes(one('background').when_asleep, true),
+      awake: num(one('background').awake_after_touch, 300, 30, 3600),
       under: num(one('background').behind_cards, 0, 0, 100),
       show: pick(t.show, 'show'),
       graph: pick(t.graph, 'graph'),
@@ -179,6 +180,7 @@ const Conf = (() => {
         cpu: num(one('cameras').slow_down_cpu, 70, 20, 100),
         temp: num(one('cameras').slow_down_temp, 75, 50, 90),
       },
+      spFull: yes(one('spools').full_screen, true),
       con: {
         side: /^left$/i.test(one('console').keyboard || '') ? 'left' : 'right',
         size: /^full$/i.test(one('console').keyboard_size || '') ? 'full' : 'half',

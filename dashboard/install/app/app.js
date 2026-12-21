@@ -49,6 +49,40 @@ async function call(m, p, label) {
 
 // ---------- cards on the screen. The elements stay put, so the camera and graph never restart.
 const card = k => $(`.card[data-k=${k}]`);
+// With full_screen (the default) the Spools card has the screen to itself. What was there, and Auto, come back when it closes.
+let spBack = null;
+function spTakeOver() {
+  if (spBack) return;
+  spBack = { open, expanded, full, auto, layName, changed, cardWidths };
+  auto = false; // Auto would put its own cards back while you work
+  open = ['spools'];
+  expanded = new Set();
+  full = 'spools';
+  deck.scrollLeft = 0;
+}
+function spGiveBack() {
+  const b = spBack;
+  if (!b) return;
+  spBack = null;
+  ({ open, expanded, full, layName, changed, cardWidths } = b);
+  if (b.auto) {
+    auto = true;
+    applied = null; // pick the printer's layout again, now
+    arranged = 0;
+    return tick();
+  }
+  paint();
+}
+// A tag held to the reader wakes the screen and brings the Spools card up, unless a question is open.
+function spBringUp() {
+  if (popOn) return;
+  wake = Date.now() + prefs.awake * 1000;
+  if (!open.includes('spools')) {
+    if (prefs.spFull) spTakeOver();
+    else open.push('spools');
+  }
+  paint();
+}
 function build() {
   for (const k in CARD_SIZES) {
     const e = document.createElement('section');
@@ -470,6 +504,8 @@ function paint() {
     }
     if (k == 'spools') {
       const h = spHeader(t);
+      $('[data-full]', e).hidden = !!spBack; // it is full screen already, and only that
+      if (spBack) $('.hd [data-tog]', e).style.display = ''; // so ✕ closes it and brings the cards back
       setHTML($('.hd span', e), h.title);
       setHTML($('.hd i', e), h.extra);
     } else {
@@ -1499,9 +1535,13 @@ document.addEventListener('click', ev => {
   }
   if (ev.target.id == 'shade') return popOn == 'guide' ? 0 : shut();
   if (!ev.target.closest('#estop')) {
-    wake = Date.now() + Math.max(30, prefs.hold) * 1000;
+    wake = Date.now() + prefs.awake * 1000;
     if (rest) {
       const k = (ev.target.closest('[data-tog]') || { dataset: {} }).dataset.tog;
+      if (k == 'spools' && prefs.spFull && !spBack) {
+        spTakeOver();
+        return paint();
+      }
       if (k && !open.includes(k)) {
         open.push(k);
         touched();
@@ -1546,6 +1586,20 @@ document.addEventListener('click', ev => {
   if (d.pad) return heater(sensor(d.pad));
   if (d.params) return params(d.params);
   if (d.mac) return runMacro(d.mac);
+  if (d.tog && prefs.spFull && (spBack || (d.tog == 'spools' && !open.includes('spools')))) {
+    const k = d.tog;
+    if (!spBack) spTakeOver();
+    else {
+      spGiveBack();
+      if (k == 'spools') return;
+      if (open.includes(k)) {
+        paint();
+        return card(k).scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }
+      open.push(k);
+    }
+    return paint();
+  } // Spools alone, full screen: closing it, or tapping another card, brings back what was there
   if (d.tog && full && open.includes(d.tog)) {
     full = d.tog == full ? null : d.tog;
     arranged = Date.now();
@@ -1781,7 +1835,7 @@ function railDrop() {
     b = gesture.p.at(-1),
     v = performance.now() - b[0] > 80 ? 0 : (b[1] - a[1]) / Math.max(8, b[0] - a[0]),
     d = gesture.d || 0;
-  wake = Date.now() + Math.max(30, prefs.hold) * 1000;
+  wake = Date.now() + prefs.awake * 1000;
   slideTo(
     Math.abs(d) > pageStep() * 0.25 || (Math.abs(v) > 0.2 && Math.abs(d) > 12 && v * d > 0)
       ? -Math.sign(d)
@@ -2112,7 +2166,10 @@ printer
     }
     if (s.print_stats && s.print_stats.filename != null) getMeta();
   })
-  .on('notify_gcode_response', r => conAdd(r, 'r'))
+  .on('notify_gcode_response', r => {
+    conAdd(r, 'r');
+    spAfcSays(r);
+  })
   .on('notify_proc_stat_update', easeIn)
   .on('notify_cpu_throttled', s => {
     EASE.hot = (s || {}).bits & 15 ? 1 : 0;

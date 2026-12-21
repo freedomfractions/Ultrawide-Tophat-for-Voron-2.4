@@ -275,6 +275,7 @@ image: columns                # one of those, none (hexagons), or a picture of y
 clock: yes                    # time, date and what the printer is doing
 behind_cards: 25              # the same picture, faint, behind the cards too: 25 is faint, 50 medium, 100 strong, 0 is off
 when_asleep: yes              # also show it when Klipper's idle timeout has passed, or the connection is lost. Tap to get the cards back
+awake_after_touch: 300        # seconds the cards stay after your last touch, while the printer sleeps
 
 # ---------------------------------------------------------------- temperatures
 # show = number on the Temps card.  graph = line on the graph.
@@ -331,6 +332,9 @@ slow_down: yes                # fewer pictures while the printer's board is busy
 [console]
 keyboard: right               # the keyboard's side: right or left. Drag it by its grip to move it
 keyboard_size: half           # half leaves room for suggestions and the printer's answers, full = phone style
+
+[spools]
+full_screen: yes              # the Spools card takes the whole screen; closing it brings back the cards you had
 
 # ---------------------------------------------------------------- macros
 # Groups made in Mainsail are used as they are. Without any, all macros are listed.

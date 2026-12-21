@@ -22,6 +22,7 @@ Edit it in Mainsail or Fluidd. **The screen follows as soon as you save**, with 
 [buttons](#buttons) ·
 [tune](#tune) ·
 [afc](#afc) ·
+[spools](#spools) ·
 [cameras](#cameras) ·
 [macros](#macros) ·
 [macro_group](#macro_group-name) ·
@@ -145,6 +146,7 @@ The picture shows when no cards are open and when the printer sleeps. It can als
 | `clock` | yes, no | yes | Time, date, and what the printer is doing |
 | `behind_cards` | 0 to 100 | 0 | How strongly the picture shows behind the cards. 25 is faint, 0 is off |
 | `when_asleep` | yes, no | yes | Show the picture after Klipper's idle timeout, or when the connection is lost |
+| `awake_after_touch` | 30 to 3600 seconds | 300 | How long the cards stay after you last touch the screen, while the printer sleeps |
 
 ```ini
 [background]
@@ -287,6 +289,19 @@ While the printer's board is busy, the camera goes down one step every 10 second
 [console]
 keyboard: left
 keyboard_size: half
+```
+
+## [spools]
+
+The [Spools card](screen.md#spools), shown when Moonraker has a `[spoolman]` section.
+
+| Option | Values | Without it | What it does |
+|---|---|---|---|
+| `full_screen` | yes, no | yes | The card opens alone and takes the whole screen. Closing it, or tapping another card, brings back the cards you had, or Auto if it was on. A spool held to the reader opens it too. `no` makes it a card like the others |
+
+```ini
+[spools]
+full_screen: no
 ```
 
 ## [macros]

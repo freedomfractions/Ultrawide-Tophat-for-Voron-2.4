@@ -41,7 +41,8 @@ const SP = {
   tag: null, // the tag the card is about (a "tag" event of the reader)
   view: 'home',
   sel: null,
-  queued: null, // AFC doesn't say which spool its next load gets, so the card remembers what it asked for
+  queued: null, // the spool AFC's next load gets, from its replies to SET_NEXT_SPOOL_ID (spAfcSays)
+  was: null, // what that replaced, so Undo can put it back
   wiz: null,
   where: 'all',
   mat: '',
@@ -110,8 +111,10 @@ function spEvent(m) {
   if (m.event == 'reader') {
     SP.agent = true;
     SP.reader = d;
-  } else if (m.event == 'tag') spTag(d);
-  else if (m.event == 'several') say('Two tags on the reader. Hold one spool at a time.');
+  } else if (m.event == 'tag') {
+    spBringUp();
+    spTag(d);
+  } else if (m.event == 'several') say('Two tags on the reader. Hold one spool at a time.');
   else if (m.event == 'reader_error') say('Reader: ' + (d.detail || d.error), 1);
   draw();
 }
@@ -245,6 +248,24 @@ async function spQueue(id, quiet) {
     fail(e);
     draw();
   }
+}
+// AFC answers every SET_NEXT_SPOOL_ID, from this screen or anywhere else (a phone scan, a macro):
+// "Spool ID set for next load: '10'" or "Spool ID '2' being overwritten for next load: '10'".
+// That is the only way to learn what it has queued, so the card follows those lines.
+function spAfcSays(line) {
+  const m = /Spool ID (?:'(\d+)' being overwritten for next load|set for next load): '(\w+)'/.exec(
+    String(line || '')
+  );
+  if (!m) return;
+  const now = /^\d+$/.test(m[2]) ? +m[2] : null,
+    was = m[1] ? +m[1] : null;
+  SP.was = now && was && was != now ? was : null;
+  SP.queued = now;
+  draw();
+}
+// Undo puts back what AFC had before, not nothing.
+function spUndoQueue() {
+  return SP.was ? spQueue(SP.was, true) : spUnqueue();
 }
 async function spUnqueue() {
   SP.queued = null;
@@ -490,7 +511,7 @@ function spoolsView(width) {
   const l = SP.queued && spLaneOf(SP.queued);
   if (l) {
     spNote(`${laneName(l)} got #${SP.queued}`);
-    SP.queued = null;
+    SP.queued = SP.was = null;
   }
   const back =
     SP.view == 'home'
@@ -550,8 +571,10 @@ function spSpoolView() {
     : l || q || s.archived
       ? ''
       : spBtn('queue', 'Load it next', { v: s.id, cls: 'go' });
+  const was = q && SP.was && spById(SP.was);
   const banner = q
-    ? `<div class="sp-banner">${icon('ok')}<span>Goes into the next lane you load</span>${spBtn('unqueue', 'Undo')}</div>`
+    ? `<div class="sp-banner">${icon('ok')}<span class="cut">Goes into the next lane you load` +
+      `${SP.was ? `, instead of #${SP.was}${was ? ' ' + esc(spName(was)) : ''}` : ''}</span>${spBtn('undoq', 'Undo')}</div>`
     : '';
   const art = `<div class="sp-big">${spArt(s)}<b>${spLeft(s)} g</b><small class="dim">of ${Math.round(spFull(s))} g</small></div>`;
   if (!spBig())
@@ -858,6 +881,7 @@ function spoolsTap(d) {
     more: spGrow,
     queue: () => spQueue(+v),
     unqueue: spUnqueue,
+    undoq: spUndoQueue,
     use: () => spUseNow(+v),
     lane: () => spToLane(SP.sel, v),
     linkold: () => spLink(SP.tag.content.spool_id, SP.tag.uid, spFmt(SP.tag)),

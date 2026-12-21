@@ -1964,6 +1964,27 @@ try {
         'spools: and the card says so',
         /Lane 3 got #2/.test(await ev(`card('spools').textContent`))
       );
+      // a queue set somewhere else (a phone scan) is followed, and a tap that replaces it says so
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=3')`);
+      await sleep(300);
+      ok('spools: follows a queue set elsewhere', (await ev('SP.queued')) == 3);
+      await ev(`SP.sel=4;SP.view='spool';paint()`);
+      await sleep(300);
+      await tap(`#scr [data-sp="queue"][data-v="4"]`);
+      await sleep(400);
+      ok(
+        'spools: names the spool it replaced',
+        /instead of #3/.test(await ev(`card('spools').textContent`))
+      );
+      await tap(`#scr [data-sp="undoq"]`);
+      await sleep(400);
+      ok(
+        'spools: undo puts the old one back',
+        /SET_NEXT_SPOOL_ID SPOOL_ID=3$/m.test(await log()) && (await ev('SP.queued')) == 3
+      );
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID')`);
+      await sleep(300);
+      ok('spools: and a clear is followed too', (await ev('SP.queued')) === null);
       await ev(`printer.tap('04A1B2C3D4E5F6')`);
       await sleep(400);
       ok('spools: a spool in a lane is only shown', !/SPOOL_ID=10/.test(await log()));
@@ -2007,6 +2028,53 @@ try {
         await ev(`[...card('spools').querySelectorAll('[data-sp=lane]')].every(b=>b.disabled)`)
       );
       await ev(`printer.scene('idle');open=[];expanded=new Set();SP.view='home';paint()`);
+    }
+    // Spools full screen (the default): alone, and closing it brings back what was there
+    {
+      await ev(
+        `printer.scene('idle');spGiveBack();auto=false;open=['print','temps'];expanded=new Set();full=null;SP.view='home';paint()`
+      );
+      await sleep(500);
+      await tap('#rail [data-tog="spools"]');
+      await sleep(400);
+      ok('spools: opens alone, full screen', (await ev(`open.join()+'/'+full`)) == 'spools/spools');
+      ok('spools: no expand button then', await ev(`$('[data-k="spools"] [data-full]').hidden`));
+      await tap('[data-k="spools"] .hd [data-tog="spools"]');
+      await sleep(400);
+      ok(
+        'spools: closing brings the cards back',
+        (await ev(`open.join()+'/'+full`)) == 'print,temps/null'
+      );
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await tap('#rail [data-tog="temps"]');
+      await sleep(400);
+      ok('spools: another card brings them back too', (await ev('open.join()')) == 'print,temps');
+      await ev(`auto=true;applied=null;arranged=0;tick()`);
+      await sleep(500);
+      const was = await ev('open.join()');
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      ok('spools: Auto waits while it is open', (await ev('auto')) === false);
+      await tap('[data-k="spools"] .hd [data-tog="spools"]');
+      await sleep(500);
+      ok(
+        'spools: and comes back after',
+        (await ev('auto')) === true && (await ev('open.join()')) == was,
+        await ev('open.join()')
+      );
+      await ev(`auto=false;open=['print','temps'];paint()`);
+      await ev(`printer.tap('04D2D2E1F0A9C1')`);
+      await sleep(400);
+      ok('spools: a tag tap opens it', (await ev(`open.join()+'/'+full`)) == 'spools/spools');
+      await ev(`spGiveBack();prefs.spFull=false;open=['print','temps'];paint()`);
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      ok(
+        'spools: full_screen no keeps it a card',
+        (await ev('open.join()')) == 'print,temps,spools'
+      );
+      await ev(`prefs.spFull=true;open=[];paint()`);
     }
     // other people's printers
     for (const [kind, want] of Object.entries({

@@ -552,7 +552,17 @@ window.DEMO = (() => {
       if ((x = g.match(/^set_case_leds_(on|off)/)))
         push({ 'neopixel case_leds': { color_data: [[x[1] == 'on' ? 1 : 0, 0, 0, 0]] } });
       if (g == 'G28') push({ toolhead: { homed_axes: 'xyz' } });
-      if ((x = g.match(/^SET_NEXT_SPOOL_ID(?: SPOOL_ID=(\d+))?/))) next = x[1] ? +x[1] : null;
+      if ((x = g.match(/^SET_NEXT_SPOOL_ID(?: SPOOL_ID=(\d+))?/))) {
+        const was = next;
+        next = x[1] ? +x[1] : null;
+        // what AFC answers (AFC_spool.py)
+        emit(
+          'notify_gcode_response',
+          was
+            ? `Spool ID '${was}' being overwritten for next load: '${next}'`
+            : `Spool ID set for next load: '${next}'`
+        );
+      }
       if ((x = g.match(/^SET_SPOOL_ID LANE=(\S+) SPOOL_ID=(\d+)/))) {
         const s = SPOOLS.find(y => y.id == x[2]);
         push({
