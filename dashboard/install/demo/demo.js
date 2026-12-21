@@ -97,6 +97,123 @@ window.DEMO = (() => {
       for (const k in o) st[k] = { ...st[k], ...o[k] };
       emit('notify_status_update', structuredClone(o));
     };
+  // A pretend Spoolman (made-up spools; lanes 1-4 hold #10, #6, #9, #11 as in data.json) and a pretend NFC reader.
+  const V = [
+    [1, 'Sunlu', 129],
+    [2, 'Polymaker', 140],
+    [3, 'Inland', 221],
+    [4, 'Prusament', 201],
+  ].map(([id, name, w]) => ({ id, name, empty_spool_weight: w, extra: {} }));
+  const FIL = [
+    [1, 1, 'Black ABS', 'ABS', '000000'],
+    [2, 1, 'Red ABS', 'ABS', 'E42424'],
+    [3, 2, 'PolyLite ABS Teal', 'ABS', '049DB3'],
+    [4, 3, 'ABS Natural', 'ABS', 'EDE6D6'],
+    [5, 2, 'PolyLite PLA White', 'PLA', 'F2F2F2'],
+    [6, 4, 'PETG Galaxy Black', 'PETG', '2B2B33'],
+    [7, 2, 'PolyLite ASA Orange', 'ASA', 'F07A1E'],
+  ].map(([id, v, name, material, color_hex]) => ({
+    id,
+    vendor: V[v - 1],
+    name,
+    material,
+    color_hex,
+    density: 1.04,
+    diameter: 1.75,
+    weight: 1000,
+    settings_extruder_temp: material == 'PLA' ? 215 : material == 'PETG' ? 245 : 260,
+    settings_bed_temp: material == 'PLA' ? 60 : material == 'PETG' ? 80 : 105,
+  }));
+  const day = n => new Date(Date.now() - n * 864e5).toISOString();
+  const SPOOLS = [
+    [10, 3, 582, 2, ['04A1B2C3D4E5F6']],
+    [6, 2, 882, 1, []],
+    [9, 1, 136, 0, ['04C3D2E1F0A9B8']],
+    [11, 1, 205, 0, ['0488776655443B']],
+    [2, 4, 955, 30, ['04D2D2E1F0A9C1']],
+    [3, 5, 740, 12, []],
+    [4, 7, 1000, null, []],
+    [5, 2, 0, 60, ['04FF00112233AA'], true],
+  ].map(([id, f, g, used, tags, archived]) => ({
+    id,
+    filament: FIL[f - 1],
+    initial_weight: 1000,
+    remaining_weight: g,
+    used_weight: 1000 - g,
+    remaining_length: g * 400,
+    first_used: used == null ? null : day(used + 5),
+    last_used: used == null ? null : day(used),
+    location: 'Storage',
+    archived: !!archived,
+    tags: tags.map(uid => ({ uid, format: 'ntag', added: day(40) })),
+  }));
+  let next = null;
+  const nope = (status_code, message) => ({ response: null, error: { status_code, message } });
+  const spoolmanCall = (method, path, body) => {
+    let m;
+    const ok = response => ({ response: structuredClone(response), error: null });
+    if (method == 'GET' && path == '/v1/spool') return ok(SPOOLS);
+    if (method == 'GET' && path == '/v1/filament') return ok(FIL);
+    if (method == 'GET' && path == '/v1/vendor') return ok(V);
+    if (method == 'GET' && path == '/v1/location') return ok(['Storage', 'Dry box']);
+    if (method == 'POST' && path == '/v1/filament') {
+      const f = { ...body, id: FIL.length + 1, vendor: V.find(v => v.id == body.vendor_id) };
+      FIL.push(f);
+      return ok(f);
+    }
+    if (method == 'POST' && path == '/v1/spool') {
+      const s = {
+        ...body,
+        id: Math.max(...SPOOLS.map(x => x.id)) + 1,
+        filament: FIL.find(f => f.id == body.filament_id),
+        used_weight: 0,
+        archived: false,
+        tags: [],
+      };
+      SPOOLS.push(s);
+      return ok(s);
+    }
+    if ((m = path.match(/^\/v1\/spool\/(\d+)(\/tag(?:\/(\w+))?)?$/))) {
+      const s = SPOOLS.find(x => x.id == m[1]);
+      if (!s) return nope(404, 'No such spool');
+      if (method == 'PATCH') return ok(Object.assign(s, body));
+      if (method == 'POST' && m[2]) {
+        const h = SPOOLS.find(x => x.tags.some(t => t.uid == body.uid));
+        if (h && h != s) return nope(409, `Tag ${body.uid} is linked to spool ${h.id}`);
+        if (!h) s.tags.push({ uid: body.uid, format: body.format, added: day(0) });
+        return ok(s);
+      }
+      if (method == 'DELETE' && m[3]) {
+        s.tags = s.tags.filter(t => t.uid != m[3]);
+        return ok(null);
+      }
+    }
+    return nope(404, 'Not in the demo');
+  };
+  // What the reader service sends for a tag: its contents and Spoolman's answer.
+  const tagEvent = (uid, content, type = 'ntag215') => {
+    const s = SPOOLS.find(x => x.tags.some(t => t.uid == uid));
+    return {
+      agent: 'tophat-nfc',
+      event: 'tag',
+      data: {
+        uid,
+        tech: type == 'ntag215' ? 'nfc-a' : 'nfc-v',
+        type,
+        ndef_status: content ? 'ok' : 'empty',
+        records: [],
+        content: content || null,
+        spoolman: {
+          matched_spool_id: s ? s.id : null,
+          spool: s ? structuredClone(s) : null,
+          matched_filament_id: null,
+          filament: null,
+          decoded: null,
+        },
+        time: Date.now() / 1000,
+      },
+    };
+  };
   const F = D.meta.filename,
     wait = ms => new Promise(r => setTimeout(r, ms));
   // Each scene sets the same values the real printer reports.
@@ -297,7 +414,24 @@ window.DEMO = (() => {
       await wait(5);
       if (m == 'server.info') return { klippy_state: 'ready' };
       if (m == 'server.webcams.list') return { webcams: D.webcams };
-      if (m == 'server.spoolman.status') return { spoolman_connected: true };
+      if (m == 'server.spoolman.status') {
+        if (KIND == 'bare') throw new Error('Method not found'); // no [spoolman] in moonraker.conf
+        return { spoolman_connected: true };
+      }
+      if (m == 'server.spoolman.proxy') {
+        const r = spoolmanCall(p.request_method, p.path, p.body);
+        if (p.request_method != 'GET') {
+          this.log.push(
+            `Spoolman ${p.request_method} ${p.path}${p.body ? ' ' + JSON.stringify(p.body) : ''}`
+          );
+          emit('demo_log');
+        }
+        return r;
+      }
+      if (m == 'server.extensions.list')
+        return { agents: [{ name: 'tophat-nfc', version: 'demo', type: 'agent', url: '' }] };
+      if (m == 'server.extensions.request' && p.method == 'status')
+        return { version: 'demo', reader: { connected: true, port: 'demo' }, tags: [] };
       if (m == 'machine.update.status')
         return {
           version_info: { 'ultrawide-dash': { version: 'v1.0.0', remote_version: 'v1.0.0' } },
@@ -360,6 +494,29 @@ window.DEMO = (() => {
       if (m == 'printer.gcode.script') await this.gcode(p.script);
       return 'ok';
     },
+    tap(uid, content, type) {
+      emit('notify_agent_event', tagEvent(uid, content, type));
+    },
+    // A spool put into a lane: AFC gives it the next spool ID, if one was set.
+    fill(lane) {
+      const s = next && SPOOLS.find(x => x.id == next);
+      push({
+        ['AFC_stepper ' + lane]: s
+          ? {
+              prep: true,
+              load: true,
+              spool_id: s.id,
+              weight: s.remaining_weight,
+              initial_weight: s.initial_weight,
+              material: s.filament.material,
+              color: '#' + s.filament.color_hex,
+            }
+          : { prep: true, load: true, spool_id: null, weight: 0, material: '', color: '#FFFFFF' },
+      });
+      this.log.push(`AFC: spool put into ${lane}${s ? `, it gets #${s.id}` : ', no spool ID'}`);
+      next = null;
+      emit('demo_log');
+    },
     async gcode(g) {
       let x;
       if (!g.includes('\n')) {
@@ -395,6 +552,19 @@ window.DEMO = (() => {
       if ((x = g.match(/^set_case_leds_(on|off)/)))
         push({ 'neopixel case_leds': { color_data: [[x[1] == 'on' ? 1 : 0, 0, 0, 0]] } });
       if (g == 'G28') push({ toolhead: { homed_axes: 'xyz' } });
+      if ((x = g.match(/^SET_NEXT_SPOOL_ID(?: SPOOL_ID=(\d+))?/))) next = x[1] ? +x[1] : null;
+      if ((x = g.match(/^SET_SPOOL_ID LANE=(\S+) SPOOL_ID=(\d+)/))) {
+        const s = SPOOLS.find(y => y.id == x[2]);
+        push({
+          ['AFC_stepper ' + x[1]]: {
+            spool_id: s.id,
+            weight: s.remaining_weight,
+            initial_weight: s.initial_weight,
+            material: s.filament.material,
+            color: '#' + s.filament.color_hex,
+          },
+        });
+      }
       if ((x = g.match(/G1 ([XYZ])(-?[\d.]+)/))) {
         const q = [...st.gcode_move.gcode_position];
         q['XYZ'.indexOf(x[1])] += +x[2];

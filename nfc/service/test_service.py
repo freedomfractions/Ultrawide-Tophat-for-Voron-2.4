@@ -229,5 +229,56 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(state["connected"])
 
 
+class PretendTest(unittest.IsolatedAsyncioTestCase):
+    """`serial: pretend`: no USB device, tags come from pretend_tap requests."""
+
+    async def asyncSetUp(self):
+        self.mr = FakeMoonraker(spoolman_match)
+        port = await self.mr.start()
+        s = tophat_nfc.Settings(None)
+        s.serial = "pretend"
+        self.service = tophat_nfc.Service(s, connector=lambda: asyncio.open_connection("127.0.0.1", port))
+        self.task = asyncio.ensure_future(self.service.run())
+        await asyncio.wait_for(self.mr.identified.wait(), 5)
+        state = await self.mr.next_event("reader")
+        while not state["connected"]:
+            state = await self.mr.next_event("reader")
+        self.assertEqual(state["port"], "pretend")
+
+    async def asyncTearDown(self):
+        self.task.cancel()
+        try:
+            await self.task
+        except asyncio.CancelledError:
+            pass
+        self.mr.server.close()
+
+    async def test_tap_write_remove(self):
+        r = await self.mr.request("pretend_tap", {"uid": "04:aa:bb:cc:dd:ee:ff", "uri": LINK})
+        self.assertEqual(r["result"], {"ok": True, "uid": "04AABBCCDDEEFF"})
+        tag = await self.mr.next_event("tag")
+        self.assertEqual((tag["uid"], tag["type"]), ("04AABBCCDDEEFF", "ntag215"))
+        self.assertEqual(tag["content"]["spool_id"], 12)
+        r = await self.mr.request("write", {"uri": "web+spoolman:s-31"})
+        self.assertTrue(r["result"]["ok"])
+        tag = await self.mr.next_event("tag")
+        self.assertEqual(tag["content"], {"format": "spoolman_link", "spool_id": 31})
+        await self.mr.request("pretend_remove", {})
+        self.assertEqual(await self.mr.next_event("gone"), {"uid": "04AABBCCDDEEFF"})
+        r = await self.mr.request("write", {"text": "x", "timeout": 1})
+        self.assertEqual(r["result"]["error"], "no_tag")
+
+    async def test_blank_and_iso15693(self):
+        r = await self.mr.request("pretend_tap", {"uid": "E0040150AABBCCDD"})
+        tag = await self.mr.next_event("tag")
+        self.assertEqual((tag["tech"], tag["type"], tag["ndef_status"], tag["content"]), ("nfc-v", "icode_slix2", "empty", None))
+        r = await self.mr.request("pretend_tap", {"uid": "nothex"})
+        self.assertIn("error", r)
+
+    async def test_only_in_pretend_mode(self):
+        s = tophat_nfc.Settings(None)
+        self.assertNotIn("pretend_tap", tophat_nfc.Service(s).moonraker.handlers)
+
+
 if __name__ == "__main__":
     unittest.main()

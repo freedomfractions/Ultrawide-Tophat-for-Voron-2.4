@@ -1,6 +1,17 @@
 // dashboard.conf: read it, and change single values without touching comments or order.
 const Conf = (() => {
-  const CARDS = ['print', 'temps', 'afc', 'cam', 'macros', 'move', 'tune', 'lights', 'console'];
+  const CARDS = [
+    'print',
+    'temps',
+    'afc',
+    'cam',
+    'macros',
+    'move',
+    'tune',
+    'lights',
+    'console',
+    'spools',
+  ];
   const WHEN = {
     idle: 'Idle',
     heating: 'Warming up',

@@ -3,6 +3,7 @@
 [nfc]
 # The reader's port. auto = the first Espressif USB device (/dev/serial/by-id/*Espressif*) that answers
 # as a tophat reader. Never set this to a Klipper board's port.
+# pretend = no reader at all: tags are "held to it" with the pretend_tap request, to try everything first.
 serial: auto
 # Look up every tag in Spoolman (through Moonraker's [spoolman] section). Needs Spoolman 0.27 or newer.
 spoolman: yes

@@ -30,6 +30,7 @@ More cards than fit? Swipe sideways.
 | **Tune** | Z offset, flow, speed and part fan. On the first layer, Z offset comes first with a choice of steps. |
 | **Lights** | Switches for lights, fans and pins. |
 | **Console** | What the printer said, and a keyboard to send any command. [More below](#the-console). |
+| **Spools** | Your spools in Spoolman: find one, weigh it, add a new one, and with an NFC reader in the tophat, tap a spool to load it next. [More below](#spools). Shows up when Moonraker has a `[spoolman]` section. |
 
 A card your printer can't use doesn't show up.
 
@@ -139,6 +140,7 @@ The ⤢ button in a card's corner works in two steps. The first press **expands*
 | **Tune** | Also pressure advance, speed, acceleration and corner speed, and a button back to the printer.cfg values. The print file may set the speed limits again by itself |
 | **Macros** | Every group side by side instead of tabs |
 | **AFC** | The filament path |
+| **Spools** | A spool's weights and its lane; the list of spools side by side |
 | **Temps, Camera, Lights, Console** | Bigger |
 
 ![Print, expanded](images/expanded-print.png)
@@ -169,6 +171,34 @@ As you type, the commands that fit come up beside the keyboard with what each on
 
 Typed commands follow the same rules as the buttons, below. With `--controls no` the card only shows the lines.
 
+## Spools
+
+The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) through Moonraker, so it needs a `[spoolman]` section in moonraker.conf and nothing else. Spoolman 0.27 or newer also links NFC tags to spools.
+
+- **All spools:** filter by what is in AFC, not loaded, without a tag, used up, or by material. Tap one to open it.
+- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool) and **Used up**.
+- **New spool:** pick the filament or make one (brand, material, colour), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
+- **Without AFC**, **Use this spool** makes it Moonraker's active spool instead.
+
+### With the NFC reader
+
+With the tophat's [NFC reader](../../nfc/README.md) and its service, hold a spool's tag to the reader:
+
+- **A spool Spoolman knows** opens, and with AFC it becomes the next spool loaded. Tapping a spool that is already in a lane only shows it.
+- **A tag Spoolman doesn't know** offers **New spool**, **It's a spool I have** (pick it from the list), and **Link it** when the tag holds an old link to a spool. Spoolman links the tag by its serial number; nothing is written to it.
+
+Before it changes anything, the card asks when:
+
+| | |
+|---|---|
+| The tag belongs to another spool | It names that spool and asks before moving the tag |
+| The spool has a tag already | Keep both (one on each side) or replace it |
+| The lane has another spool in it | It names that spool, and that AFC will forget it |
+| The tag is on a used-up spool | Show it, or put the tag on a new spool |
+| A new spool looks like one you have | Same filament, full, never used, no tag: is it the same roll? |
+
+The next spool is remembered by the screen, because AFC doesn't report it: after a restart of the screen it is shown as not set, though AFC may still have it.
+
 ## What is locked when
 
 | | Printing | Paused |
@@ -178,6 +208,8 @@ Typed commands follow the same rules as the buttons, below. With `--controls no`
 | AFC load, unload, eject | Locked | Allowed |
 | Macros | Locked, except the ones you allow | Allowed, except homing, leveling and similar |
 | Temperatures | Allowed. Turning one far down asks first | Allowed |
+| Spools: telling AFC which spool is in a lane | Locked | Locked |
+| Spools: the next spool to load, adding and weighing spools | Allowed | Allowed |
 | Tune, lights, pause | Allowed | Allowed |
 | Console | Moves, homing and leveling locked; macros as above | Homing and leveling locked; macros as above |
 | STOP | Always | Always |

@@ -468,8 +468,14 @@ function paint() {
       if (a && !['Idle', 'Initialized'].includes(a)) extra = `<small>${esc(a)}</small>`;
       else if (spoolman === false) extra = '<small class="note">Spoolman offline</small>';
     }
-    setHTML($('.hd span', e), esc(t));
-    setHTML($('.hd i', e), extra);
+    if (k == 'spools') {
+      const h = spHeader(t);
+      setHTML($('.hd span', e), h.title);
+      setHTML($('.hd i', e), h.extra);
+    } else {
+      setHTML($('.hd span', e), esc(t));
+      setHTML($('.hd i', e), extra);
+    }
     if (k == 'temps') drawTemps(b, x >= 480);
     else if (k == 'cam') drawCam(b);
     else setHTML(b, CARD_VIEWS[k](x, big));
@@ -1508,6 +1514,7 @@ document.addEventListener('click', ev => {
   if (b.id == 'estop') return; // handled by the press itself, below
   if (popOn) return;
   const d = b.dataset;
+  if (d.sp) return spoolsTap(d);
   if (d.fold) {
     folded = folded ? '' : $('#alert')._msg;
     return paint();
@@ -2073,6 +2080,7 @@ async function start() {
   } catch {
     spoolman = null;
   } // null = not set up
+  spReader();
   await info();
   getFiles();
   getPics();
@@ -2113,6 +2121,7 @@ printer
     spoolman = s.spoolman_connected;
     draw();
   })
+  .on('notify_agent_event', spEvent)
   .on('notify_klippy_ready', info)
   .on('notify_klippy_shutdown', () => {
     klippy = 'shutdown';

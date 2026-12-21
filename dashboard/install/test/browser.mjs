@@ -1936,11 +1936,83 @@ try {
       );
       await sleep(1300);
     }
+    // the Spools card, with the pretend NFC reader of the demo
+    {
+      await ev(
+        `printer.scene('idle');open=['spools','afc'];auto=false;expanded=new Set();full=null;SP.view='home';paint()`
+      );
+      await sleep(600);
+      const log = () => ev('printer.log.join("\\n")');
+      ok(
+        'spools: reader shown',
+        /Hold a spool to the reader/.test(await ev(`card('spools').textContent`))
+      );
+      await ev(`printer.tap('04D2D2E1F0A9C1')`);
+      await sleep(400);
+      ok(
+        'spools: a tap opens the spool',
+        /Inland ABS Natural/.test(await ev(`card('spools').textContent`))
+      );
+      ok('spools: and makes it the next load', /SET_NEXT_SPOOL_ID SPOOL_ID=2$/m.test(await log()));
+      await ev(`printer.fill('lane3')`);
+      await sleep(400);
+      ok(
+        'spools: the lane gets it',
+        (await ev(`klipperStatus['AFC_stepper lane3'].spool_id`)) == 2
+      );
+      ok(
+        'spools: and the card says so',
+        /Lane 3 got #2/.test(await ev(`card('spools').textContent`))
+      );
+      await ev(`printer.tap('04A1B2C3D4E5F6')`);
+      await sleep(400);
+      ok('spools: a spool in a lane is only shown', !/SPOOL_ID=10/.test(await log()));
+      await ev(`printer.tap('04BEEF00C0FFEE')`);
+      await sleep(400);
+      ok(
+        'spools: a new tag offers a new spool',
+        /New tag/.test(await ev(`card('spools').textContent`))
+      );
+      await tap(`#scr [data-sp="define"]`);
+      await tap(`#scr [data-sp="fil"][data-v="5"]`);
+      await tap(`#scr [data-sp="amt"][data-v="500"]`);
+      await tap(`#scr [data-sp="to3"]`);
+      ok(
+        'spools: asks if it loads next',
+        /next spool you're loading/.test(await ev(`card('spools').textContent`))
+      );
+      await tap(`#scr [data-sp="savenext"]`);
+      await sleep(400);
+      const l = await log();
+      ok(
+        'spools: saved with its tag',
+        /POST \/v1\/spool \{"filament_id":5,"initial_weight":1000,"remaining_weight":500/.test(l) &&
+          /POST \/v1\/spool\/\d+\/tag \{"uid":"04BEEF00C0FFEE"/.test(l),
+        l.slice(-300)
+      );
+      ok('spools: and loads next', /SET_NEXT_SPOOL_ID SPOOL_ID=\d+$/m.test(l));
+      await ev(`printer.tap('04D00DFEED1234',{format:'spool_id_link',spool_id:6})`);
+      await sleep(400);
+      await tap(`#scr [data-sp="pick"]`);
+      await tap(`#scr [data-sp="open"][data-v="9"]`);
+      ok(
+        'spools: a spool with a tag asks first',
+        /already has a tag/.test(await ev(`$('#pop').textContent`))
+      );
+      await tap('#pop [data-i="0"]');
+      await ev(`printer.scene('printing');SP.sel=2;SP.view='spool';expanded.add('spools');paint()`);
+      await sleep(400);
+      ok(
+        'spools: lanes locked while printing',
+        await ev(`[...card('spools').querySelectorAll('[data-sp=lane]')].every(b=>b.disabled)`)
+      );
+      await ev(`printer.scene('idle');open=[];expanded=new Set();SP.view='home';paint()`);
+    }
     // other people's printers
     for (const [kind, want] of Object.entries({
-      basic: 'print,temps,macros,move,tune,lights,console',
+      basic: 'print,temps,macros,move,tune,lights,console,spools',
       bare: 'print,temps,move,tune,console',
-      big: 'print,temps,afc,cam,macros,move,tune,lights,console',
+      big: 'print,temps,afc,cam,macros,move,tune,lights,console,spools',
     })) {
       await cmd('Page.navigate', { url: 'about:blank' });
       await cmd('Page.navigate', {

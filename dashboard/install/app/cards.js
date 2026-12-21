@@ -49,6 +49,12 @@ const ICONS = {
   full: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   small: '<path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/>',
   dots: '<path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="4"/>',
+  spools:
+    '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+  nfc: '<path d="M6 8.500a6 6 0 0 1 0 7M9.500 6a10 10 0 0 1 0 12M13 3.500a14 14 0 0 1 0 17"/><rect x="16" y="7" width="5" height="10" rx="1"/>',
+  ok: '<path d="M4 12l5 5L20 6"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 // title, normal width, smallest width, smallest width when expanded
@@ -62,6 +68,7 @@ const CARD_SIZES = {
   tune: ['Tune', 330, 300, 940],
   lights: ['Lights', 240, 210, 480],
   console: ['Console', 460, 330, 820],
+  spools: ['Spools', 420, 380, 1000],
 };
 
 let text = Detect.conf(),
@@ -157,6 +164,7 @@ const has = {
   lights: () => shownSwitches().length > 0,
   cam: () => cams.length > 0,
   macros: () => macroGroups().length > 0,
+  spools: () => spoolman != null, // Moonraker has a [spoolman] section
 };
 const avail = k => !prefs.hide.includes(k) && (!objects.length || !has[k] || has[k]());
 const cardsNow = () => open.filter(avail),
@@ -749,6 +757,9 @@ const CARD_VIEWS = {
             .join('')}` +
           `</div>`)
     );
+  },
+  spools(x) {
+    return spoolsView(x);
   },
   lights() {
     return (

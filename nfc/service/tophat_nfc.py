@@ -19,6 +19,7 @@ import glob
 import json
 import logging
 import os
+import re
 import socket
 import time
 
@@ -111,6 +112,83 @@ async def open_serial(path):
                 os.close(fd)
 
     return reader, Writer()
+
+
+class PretendReader:
+    """Stands in for the reader when `serial: pretend`, to try everything before there is one.
+
+    It answers like the firmware does. Tags are "held to it" with the pretend_tap request
+    (see the README) and taken away with pretend_remove.
+    """
+
+    PORT = "pretend"
+
+    def __init__(self):
+        self.tags = {}  # uid -> {"tech", "type", "ndef"}
+        self.stream = None
+
+    async def open(self, path):
+        self.stream = asyncio.StreamReader()
+        me = self
+
+        class Writer:
+            def write(self, data):
+                for line in data.decode().splitlines():
+                    me.command(json.loads(line))
+
+            def close(self):
+                pass
+
+        return self.stream, Writer()
+
+    def emit(self, obj):
+        if self.stream is not None:
+            self.stream.feed_data((json.dumps(obj) + "\n").encode())
+
+    def tag(self, uid):
+        t = self.tags[uid]
+        self.emit({"event": "tag", "uid": uid, "tech": t["tech"], "type": t["type"], "size": 504, "agc": 0,
+                   "ndef_status": "ok" if t["ndef"] else "empty", "ndef": t["ndef"] or None})
+
+    def tap(self, uid, ndef=None, tech=None, type_=None):
+        uid = str(uid).replace(":", "").replace(" ", "").upper()
+        if not re.fullmatch(r"[0-9A-F]{8,20}", uid):
+            raise ValueError("uid must be 4 to 10 bytes of hex")
+        if ndef:
+            tags.parse_ndef(bytes.fromhex(ndef))  # refuse what isn't an NDEF message
+        v = uid.startswith("E0")  # ISO 15693 UIDs start with E0
+        self.tags = {uid: {"tech": tech or ("nfc-v" if v else "nfc-a"), "type": type_ or ("icode_slix2" if v else "ntag215"),
+                           "ndef": (ndef or "").upper()}}  # one tag at a time, as on the real wall
+        self.tag(uid)
+        return uid
+
+    def remove(self):
+        for uid in list(self.tags):
+            del self.tags[uid]
+            self.emit({"event": "gone", "uid": uid})
+
+    def command(self, c):
+        cmd, n = c.get("cmd"), c.get("id")
+        if cmd == "hello":
+            self.emit({"event": "hello", "id": n, "device": "tophat-nfc", "firmware": "pretend",
+                       "reader": True, "reader_firmware": "pretend"})
+        elif cmd == "rescan":
+            self.emit({"reply": n, "ok": True})
+            for uid in self.tags:
+                self.tag(uid)
+        elif cmd == "write":
+            if len(self.tags) != 1:
+                self.emit({"reply": n, "ok": False, "error": "no_tag" if not self.tags else "several"})
+                return
+            self.emit({"reply": n, "ok": True})
+            uid = next(iter(self.tags))
+            self.tags[uid]["ndef"] = c.get("ndef", "")
+            self.emit({"event": "written", "id": n, "ok": True, "uid": uid})
+            self.tag(uid)
+        elif cmd == "cancel":
+            self.emit({"reply": n, "ok": True})
+        else:
+            self.emit({"reply": n, "ok": False, "error": "unknown_command"})
 
 
 def find_ports(setting):
@@ -360,10 +438,14 @@ class Moonraker:
 class Service:
     def __init__(self, settings, opener=open_serial, ports=None, connector=None):
         self.settings = settings
+        handlers = {"status": self.m_status, "rescan": self.m_rescan, "write": self.m_write, "cancel": self.m_cancel}
+        self.pretend = None
+        if settings.serial == PretendReader.PORT:
+            self.pretend = PretendReader()
+            opener, ports = self.pretend.open, (lambda: [PretendReader.PORT])
+            handlers.update(pretend_tap=self.m_pretend_tap, pretend_remove=self.m_pretend_remove)
         self.reader = Reader(settings, self.on_reader_message, self.on_reader_state, opener, ports)
-        self.moonraker = Moonraker(settings, {
-            "status": self.m_status, "rescan": self.m_rescan, "write": self.m_write, "cancel": self.m_cancel,
-        }, self.on_moonraker, connector)
+        self.moonraker = Moonraker(settings, handlers, self.on_moonraker, connector)
         self.present = {}  # uid -> the last "tag" event sent for it
         self.writes = {}  # write id -> future of its "written" message
 
@@ -525,6 +607,22 @@ class Service:
             return {"ok": False, "error": "timeout"}
         finally:
             self.writes.pop(n, None)
+
+    async def m_pretend_tap(self, params):
+        """`serial: pretend` only. {"uid": hex, optional "uri", "text" or "ndef" (hex), "type"}."""
+        ndef = None
+        if params.get("uri"):
+            ndef = tags.encode_ndef([tags.uri_record(str(params["uri"]))]).hex()
+        elif params.get("text"):
+            ndef = tags.encode_ndef([tags.text_record(str(params["text"]))]).hex()
+        elif params.get("ndef"):
+            ndef = str(params["ndef"])
+        uid = self.pretend.tap(params.get("uid") or "04" + os.urandom(6).hex(), ndef, params.get("tech"), params.get("type"))
+        return {"ok": True, "uid": uid}
+
+    async def m_pretend_remove(self, params):
+        self.pretend.remove()
+        return {"ok": True}
 
     # ------------------------------------------------------------------------------------------
 

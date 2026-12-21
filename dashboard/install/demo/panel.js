@@ -53,6 +53,25 @@
       draw();
     }
   );
+  // Tags held to the pretend reader, and a spool put into a lane.
+  const TAGS = [
+    ['Spool #2 (shelf)', '04D2D2E1F0A9C1'],
+    ['Spool #10 (lane 1)', '04A1B2C3D4E5F6'],
+    ['Blank tag', '04BEEF00C0FFEE'],
+    ['Old link to #6', '04D00DFEED1234', { format: 'spool_id_link', spool_id: 6 }],
+    ['Used-up #5', '04FF00112233AA'],
+  ];
+  const tg = document.getElementById('d-tag');
+  tg.innerHTML =
+    TAGS.map((t, i) => `<button data-t="${i}">${t[0]}</button>`).join('') +
+    '<button data-fill="lane3">Spool into lane 3</button>';
+  tg.onclick = ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.fill) return printer.fill(b.dataset.fill);
+    const t = TAGS[b.dataset.t];
+    printer.tap(t[1], t[2]);
+  };
   ta.value = DEFAULT_CONF;
   document.getElementById('d-save').onclick = () => printer.write(FILE, ta.value);
   printer

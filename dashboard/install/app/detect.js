@@ -225,7 +225,7 @@ finished: Finished
 problem: ${afc ? 'Problem' : 'stay'}
 
 # ---------------------------------------------------------------- layouts
-# Cards: print, temps, afc, cam, macros, move, tune, lights, console
+# Cards: print, temps, afc, cam, macros, move, tune, lights, console, spools
 # The number after a card is its share of the width. Leave it out for the normal size.
 # "expanded" after a card opens it with room for more, for example: afc expanded, cam
 # Cards this printer can't use are left out by themselves.

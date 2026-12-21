@@ -68,7 +68,7 @@ hide: macros, lights
 
 ## [titles]
 
-Your own names for the cards. The option is the card: `print`, `temps`, `afc`, `cam`, `macros`, `move`, `tune`, `lights` or `console`.
+Your own names for the cards. The option is the card: `print`, `temps`, `afc`, `cam`, `macros`, `move`, `tune`, `lights`, `console` or `spools`.
 
 ```ini
 [titles]

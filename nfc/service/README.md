@@ -45,7 +45,7 @@ journalctl -u tophat-nfc -f              # watch it
 
 | Setting | Default | |
 |---|---|---|
-| `serial` | `auto` | The reader's port. `auto` tries Espressif USB devices only (`/dev/serial/by-id/*Espressif*`), never Klipper's boards |
+| `serial` | `auto` | The reader's port. `auto` tries Espressif USB devices only (`/dev/serial/by-id/*Espressif*`), never Klipper's boards . `pretend` runs without a reader (below) |
 | `spoolman` | `yes` | Look up every tag in Spoolman |
 | `reader_id` | the board's hostname | How the reader shows up in Spoolman |
 | `reader_name` | `Tophat NFC reader` | |
@@ -94,6 +94,22 @@ A `tag` event:
 | `rescan` | | `{"ok": true}`. Every tag on the reader is read, looked up and sent again |
 | `write` | `uri`, `text` or `ndef` (hex), optional `uid`, `timeout` (s, default 15, at most 60) | Waits for the write: `{"ok": true, "uid": "..."}` or `{"ok": false, "error": "timeout"}` |
 | `cancel` | | `{"ok": true}`. Stops a write that is waiting for a tag |
+
+### Without a reader
+
+With `serial: pretend` the service runs without a reader and two more requests "hold" a tag to it, so the dashboard can be tried before the reader is built:
+
+| Method | Arguments | |
+|---|---|---|
+| `pretend_tap` | `uid` (hex; made up if left out), and optionally `uri`, `text` or `ndef` (hex) for what is on the tag | One tag at a time, as on the real reader. A UID starting with `E0` is an ISO 15693 tag |
+| `pretend_remove` | | Takes it away |
+
+From any computer on the network:
+
+```bash
+curl -X POST http://<printer>:7125/server/extensions/request -H 'Content-Type: application/json' \
+  -d '{"agent": "tophat-nfc", "method": "pretend_tap", "arguments": {"uid": "04A1B2C3D4E5F6"}}'
+```
 
 ## Tests
 

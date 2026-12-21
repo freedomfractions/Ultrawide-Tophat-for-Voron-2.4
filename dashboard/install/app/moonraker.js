@@ -1,6 +1,12 @@
 // Talks to Moonraker. In read-only mode nothing that could change the printer ever leaves this file.
 const READS =
   /^(server\.(info|gcode_store|spoolman\.status|connection\.identify|files\.(list|metadata)|webcams\.list|temperature_store|database\.get_item)|machine\.update\.status|printer\.(info|gcode\.help|objects\.(list|query|subscribe)))$/;
+// Spoolman and the NFC reader: only looking. A GET through the proxy, the reader's status.
+const READ_ONLY_OK = (m, p) =>
+  READS.test(m) ||
+  m == 'server.extensions.list' ||
+  (m == 'server.spoolman.proxy' && p && p.request_method == 'GET') ||
+  (m == 'server.extensions.request' && p && p.method == 'status');
 class Moonraker {
   // host answers Moonraker's questions, web is where camera pictures come from (the printer's web interface).
   constructor(host, ro, web) {
@@ -38,7 +44,7 @@ class Moonraker {
     };
   }
   rpc(method, params) {
-    if (this.ro && !READS.test(method))
+    if (this.ro && !READ_ONLY_OK(method, params))
       return Promise.reject(new Error('Read-only mode: nothing was sent'));
     if (!this.ws || this.ws.readyState != 1)
       return Promise.reject(new Error('Not connected to the printer'));
