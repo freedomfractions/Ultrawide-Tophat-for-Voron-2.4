@@ -175,6 +175,8 @@ Typed commands follow the same rules as the buttons, below. With `--controls no`
 
 It opens full screen, by itself. Closing it, or tapping another card's button, brings back the cards you had, or Auto if it was on. Holding a spool to the reader opens it too, and wakes the screen. With `full_screen: no` under [`[spools]`](settings.md#spools) it is a card like the others.
 
+![The Spools card: the lanes at the top, one of them without a spool](images/spools.png)
+
 The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) through Moonraker, so it needs a `[spoolman]` section in moonraker.conf and nothing else. Spoolman 0.27 or newer also links NFC tags to spools.
 
 - **Your lanes** (with AFC), at the top: each lane and its spool. A lane with filament but **No spool set** stands out, because what it prints isn't counted on any spool. Tap it and pick the spool, or hold the spool to the reader. AFC forgets a lane's spool when you eject it, unless `remember_spool` is on in AFC.

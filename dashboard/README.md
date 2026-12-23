@@ -9,6 +9,7 @@ It was made for the [Ultrawide Tophat for Voron 2.4](../README.md), a printed to
 ## What the dashboard does
 
 - **Cards** for the print, temperatures, camera, macros, moves, tuning, lights and an AFC filament changer. Drag, resize and pinch them.
+- **Your spools.** With Spoolman, find, weigh and add spools, and tell AFC which one goes in next. With the optional [NFC reader](../nfc/README.md), hold a spool to the tophat instead.
 - **Follows the printer.** The cards change by themselves when it heats up, starts the first layer, pauses, or has a problem.
 - **Sets itself up.** It finds your sensors, lights, fans, cameras and macros, then asks a few questions on the screen.
 - **Everything can be changed.** Every name, command and layout is in one file that you edit in Mainsail or Fluidd.

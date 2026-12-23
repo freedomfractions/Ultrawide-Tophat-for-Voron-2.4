@@ -4,7 +4,7 @@ Runs on the XIAO ESP32-S3 and drives the PN5180 (wiring in [../README.md](../REA
 
 The firmware does not decide what a tag means. It sends the tag's NDEF message as it is, and the Pi works out which spool it is, so a new tag format only needs a change on the Pi.
 
-**Status:** builds; not yet run on real hardware.
+**Status:** running on one XIAO ESP32-S3 Sense with a PN5180 (its firmware 4.0), reading NTAG215 tags. Writing tags and ISO 15693 tags have not been tried on real hardware yet.
 
 ## Build and flash
 

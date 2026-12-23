@@ -1,8 +1,10 @@
-# NFC spool reader (in development)
+# NFC spool reader
 
-An optional NFC reader built into the tophat's right side wall. Hold a spool's tag against the wall and the dashboard opens that spool from Spoolman: assign it to a lane, check what's left, or tag a new spool.
+An optional NFC reader inside the tophat's right wall. Hold a spool's tag against the symbol and the dashboard opens that spool from Spoolman, ready to be the next one loaded.
 
-**Status:** on the `dev` branch. Wiring, firmware and Pi service are written and tested without the reader; the printed parts and the dashboard card are next. Nothing here is ready to build yet.
+**Status:** built and in use on a Voron 2.4 350. The cover sits flush, and NTAG215 spool tags read through it with everything screwed on. For the 350 tophat only.
+
+![The right wall with the reader's cover](images/nfc-closed.png)
 
 ## How it fits together
 
@@ -11,9 +13,9 @@ spool tag ─► PN5180 reader ─SPI─► XIAO ESP32-S3 ─USB─► Pi (reade
                                                                                   └─► Spoolman (through Moonraker)
 ```
 
-- **Reader:** a PN5180 module sits just under the outer face of a dedicated NFC side profile, behind an engraved NFC symbol. That face is the part's top surface as it prints.
-- **XIAO ESP32-S3:** rides on the same carrier, right behind the reader, and runs the reader. It talks to the Pi over USB, the same cable that powers it.
-- **USB:** plugs into the same USB hub as the screen's touch panel. The cable runs down the existing cable channel to the rear exit.
+- **Reader:** a PN5180 module sits right behind a cover on the outside of the wall, with its antenna behind the NFC symbol.
+- **XIAO ESP32-S3:** sits in the same tray, behind the reader, and runs it. It talks to the Pi over USB, the same cable that powers it.
+- **USB:** plugs into the Pi, or the USB hub the touch panel is on. The cable runs down the existing cable channel to the rear exit.
 - **Pi:** a small service passes tag reads to the dashboard and writes tags when the dashboard asks. Spoolman is reached through Moonraker, so the dashboard never needs Spoolman's address.
 
 ## Why a PN5180
@@ -31,14 +33,17 @@ A PN532 (or an ACR122U USB reader) only reads the first kind.
 
 | Part | Qty | Notes |
 |---|---|---|
-| PN5180 NFC module (generic, SPI) | 1 | Sold as "PN5180 NFC RF Sensor ISO15693". About 69 x 37 mm; sizes differ between sellers, so the pocket is drawn from a measured board. |
+| PN5180 NFC module (generic, SPI) | 1 | Sold as "PN5180 NFC RF Sensor ISO15693". Boards differ between sellers: the tray fits one up to about 70 x 39.5 mm. Solder the wires straight to the board, without pin headers. |
 | Seeed XIAO ESP32-S3 | 1 | The plain board. On a Sense board, take the camera / microSD board off. Its microSD sits on the same SPI pins. |
 | USB-C cable | 1 | XIAO to the USB hub. Thin, about 4 mm, to share the cable channel. Long enough to reach the hub from the right side of the tophat. |
 | Wire, 26-28 AWG silicone | 9 runs | Soldered, about 100 mm each. Not Dupont jumpers, which work loose on a printer. |
 | NTAG215 stickers | a few | Most come NDEF-formatted. The reader can't format blank tags yet. |
+| M3 heat-set insert (M3x5x4) | 4 | For the cover, on top of the tophat's own |
+| M3 x 8 socket head cap screw | 4 | Same |
+| Zip tie, up to 3 mm wide | 1 | Holds the USB cable to the tray |
 | ICODE SLIX2 stickers | optional | Only to test OpenPrintTag reading without a Prusa spool. |
 
-Keep metal away from the antenna (the large copper loop on the module): no screws, heat-set inserts or wires across it, and about 10 mm clear around it. Metal close to the loop shortens the read range. Hold the module with printed clips or nylon screws.
+Keep metal away from the antenna (the large copper loop on the module): no screws, heat-set inserts or wires across it, and about 10 mm clear around it. Metal close to the loop shortens the read range.
 
 ## Wiring
 
@@ -64,16 +69,37 @@ Keep metal away from the antenna (the large copper loop on the module): no screw
 - The PN5180's logic runs at 3.3 V, the same as the XIAO, so no level shifter is needed.
 - Pin names on PN5180 boards differ between sellers. Check the labels on your board against this table before soldering.
 
-## Printed parts (to be designed)
+## Printed parts
 
-- **NFC Profile:** a new right side profile piece, the same as the wired Profile (same joints, aprons and cable channels) plus a pocket for the reader. The pocket opens on the inner side, into the cable channel, so the USB cable joins the screen cables there.
-- **Outer face:** solid over the antenna, thin enough to read through, and marked with an engraved NFC symbol where the tag goes. The engraving is shallow, so the plastic under it stays printable. Final thicknesses are set by a read-range test with the real module.
-- **Carrier:** a printed plate that holds the PN5180 and the XIAO and screws into the pocket from behind, flush, pressing the reader up against the back of the face. Its screws and heat-set inserts sit at least 10 mm outside the antenna loop.
-- The pocket and carrier are drawn from the module as measured, because PN5180 boards differ between sellers.
+The STLs are on [Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24), next to the tophat's. Each is already lying in its print orientation.
+
+| Part | File | Print | Notes |
+|---|---|---|---|
+| Wall | `350_Profile_NFC.stl` | 1 | Takes the place of one `350_Profile_x2`, on the right. Outer face down. Supports under the two aprons and in the cover's recess |
+| Cover | `Shared_NFC_Panel.stl` | 1 | Symbol side down, no supports |
+| Symbol | `Shared_NFC_Panel_Symbol.stl` | optional | Fills the symbol with a second color |
+| Tray | `Shared_NFC_Tray.stl` | 1 | Holds the reader and the XIAO. No supports |
+
+- **One color:** print the cover alone. The symbol is 0.6 mm deep (3 layers).
+- **Two colors:** open the cover and the symbol together, as one object with two parts, and give the symbol its own filament.
+- ABS or ASA, with the tophat's [print settings](../docs/350.md#print-settings).
+- No metal-filled or carbon-fiber filament for the cover: it can block the reader.
+
+## Put it together
+
+![The parts, from the outside in: screws, cover, reader, tray, wall](images/nfc-exploded.png)
+
+1. Press 4 heat-set inserts into the corners of the recess in the wall.
+2. Flash the XIAO ([firmware](firmware/README.md)) and solder the wires (above). The wires leave the reader on the side that faces the tray. Trim what sticks out on the other side to about 1 mm.
+3. Press the reader into the tray and clip the XIAO in behind it, with its USB port toward the open end. Plug the cable in and zip-tie it to the tray.
+4. Build the wall into the tophat like the Profile it replaces, and run the display cables through it first. The reader isn't needed for that.
+5. From outside, feed the USB cable into the wall and toward the back of the printer. Put the tray in and screw the cover on with 4x M3 x 8.
+
+The cabin side stays closed. To get at the reader later, take off the cover and lift the tray out.
 
 ## Firmware
 
-In [firmware/](firmware/README.md): it builds but hasn't run on hardware yet. The messages between the reader and the Pi are listed there.
+In [firmware/](firmware/README.md): how to build and flash it. The messages between the reader and the Pi are listed there.
 
 - ESP-IDF 5.x with the [jef-sure/pn5180](https://components.espressif.com/components/jef-sure/pn5180) component (MIT). It finds ISO 14443A and ISO 15693 tags, reads NDEF from both, and writes NDEF to NTAG and ISO 15693 tags.
 - The firmware sends each tag's NDEF message as it is. The Pi decides what it means, so new tag formats need no reflashing.
@@ -82,7 +108,8 @@ In [firmware/](firmware/README.md): it builds but hasn't run on hardware yet. Th
 
 In [service/](service/README.md): plain Python, installed with one script. It hands every tag to Moonraker's clients and looks it up in Spoolman, which links tags to spools by their serial number (Spoolman 0.27 or newer). That works for any tag, even one that can't be written.
 
-## Next
+## What to expect
 
-- The dashboard card: show a tag's spool, assign it to a lane, link a new tag to a spool in Spoolman.
-- The printed NFC Profile and carrier, once the reader's board is measured.
+- **The printer needs** the dashboard from this repo and Spoolman 0.27 or newer.
+- **Tested** with NTAG215 stickers on one printer. OpenPrintTag (ICODE SLIX2) and writing tags have not been tried on real hardware yet.
+- **Next:** a wall for the 300 build.

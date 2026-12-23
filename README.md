@@ -57,6 +57,17 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 | Foam ring, 6 mm | 1 | 1 | Under the top panel |
 | PC4-M10 push fitting | 1 | 1 | Bowden pass-through |
 
+### Optional: NFC spool reader (350 only)
+
+Hold a spool against the right wall, and the dashboard opens it from Spoolman and queues it for the next lane you load. It swaps one printed Profile for one with a reader in it. The parts, wiring and steps are in [nfc/README.md](nfc/README.md).
+
+| Item | Qty | Notes |
+|---|---|---|
+| PN5180 NFC module (SPI) | 1 | |
+| Seeed XIAO ESP32-S3 | 1 | |
+| Thin USB-C cable | 1 | To the board, or to the USB hub on it |
+| M3 heat-set insert (M3x5x4) and M3 x 8 screw | 4 of each | The cover. On top of the counts above |
+
 ## The dashboard
 
 The screen runs a touch dashboard for Klipper, which is in this repo under [`dashboard/`](dashboard/README.md). It shows cards for the print, temperatures, cameras, macros and an AFC filament changer, and it switches layouts on its own as the printer heats, prints, pauses or runs into a problem.
@@ -85,6 +96,7 @@ See [dashboard/README.md](dashboard/README.md) for what it needs and how to set 
 - A removable bulkhead in the back wall takes a PC4-M10 fitting for a Bowden tube.
 - Parts join with tabs and M3 heat-set inserts. The mitered corners lock with bowtie keys, and the ring screws into the inside slot of the top extrusions. It never goes below the outside of the extrusions, so your panel clips stay.
 - Eight slide-in clips hold the top panel.
+- Optional [NFC spool reader](nfc/README.md) in the right wall (350 only).
 
 ## What's in this repo
 
@@ -92,6 +104,7 @@ See [dashboard/README.md](dashboard/README.md) for what it needs and how to set 
 |---|---|
 | `docs/` | The [350](docs/350.md) and [300](docs/300.md) build guides |
 | `dashboard/` | The [touch dashboard](dashboard/README.md) for the screen |
+| `nfc/` | The optional [NFC spool reader](nfc/README.md): wiring, firmware and the service for the Pi |
 | `images/` | Part renders |
 | `tools/` | `render_stls.py <STL folder>` rebuilds the renders from the Printables download (needs numpy and matplotlib) |
 
@@ -101,6 +114,7 @@ The STEP assemblies for both sizes are on [Printables](https://www.printables.co
 
 - **Based on** the official [Voron 2.4 r2](https://github.com/VoronDesign/Voron-2) 250 top-section CAD by Voron Design, stretched to the 350 and 300 sizes.
 - **License:** GPL-3.0, the same as the Voron 2, because this is a derivative. See [LICENSE](LICENSE).
+- **NFC reader:** its parts are STL only for now, not in the STEP files.
 - **Display:** the STEP files leave out the display itself. Waveshare offers its own 3D model of the 11.9" HDMI LCD if you want it for reference.
 - **Unofficial:** a community project, not made or endorsed by Voron Design.
 - **Disclaimer:** the dashboard software was totally vibe-coded with Claude Opus.
