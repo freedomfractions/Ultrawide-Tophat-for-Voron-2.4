@@ -4,13 +4,15 @@ Run: python -m unittest discover -s nfc/service
 """
 
 import asyncio
+import contextlib
 import json
 import unittest
+from unittest import mock
 
 import tags
 import tophat_nfc
 
-LINK = "http://voron26252.lan:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12"
+LINK = "http://voron.local:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12"
 UID = "04A1B2C3D4E5F6"
 
 
@@ -182,6 +184,41 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         tag = await self.mr.next_event("tag")
         self.assertIn("error", tag["spoolman"])
         self.assertEqual(tag["content"]["spool_id"], 12)
+
+    async def test_unreadable_contents_still_count_as_a_tag(self):
+        await self.start()
+        await self.mr.next_event("tag")
+        deep = tags.Record(2, tags.OPENPRINTTAG_MIME.encode(), b"\x81" * 5000 + b"\x00")
+        for n, ndef in enumerate(("D101", "D1", tags.encode_ndef([deep]).hex())):
+            uid = f"04FFFF0000000{n}"
+            self.device.tags[uid] = ndef
+            with self.assertLogs(tophat_nfc.LOG, "WARNING") if n < 2 else contextlib.nullcontext():
+                self.device.tag(uid)
+                tag = await self.mr.next_event("tag")
+            self.assertEqual(tag["uid"], uid)
+            self.assertEqual(tag["spoolman"]["matched_spool_id"], 12)
+            if n < 2:
+                self.assertEqual((tag["ndef_status"], tag["content"]), ("parse_failed", None))
+
+    async def test_contents_that_cannot_be_sent(self):
+        await self.start()
+        await self.mr.next_event("tag")
+        with mock.patch.object(tags, "content", return_value={"format": "openprinttag", "x": [b"raw"]}), \
+                self.assertLogs(tophat_nfc.LOG, "WARNING"):
+            self.device.tag(UID)
+            tag = await self.mr.next_event("tag")
+        self.assertEqual((tag["ndef_status"], tag["content"]), ("parse_failed", None))
+
+    async def test_a_dead_reader_is_reported_once(self):
+        await self.start()
+        await self.mr.next_event("tag")
+        with self.assertLogs(tophat_nfc.LOG, "WARNING") as log:
+            for _ in range(5):
+                self.device.emit({"event": "error", "error": "reader_fault", "detail": "resetting the PN5180"})
+            self.device.emit({"event": "error", "error": "bad_command", "detail": "not JSON"})
+            self.assertEqual((await self.mr.next_event("reader_error"))["error"], "reader_fault")
+            self.assertEqual((await self.mr.next_event("reader_error"))["error"], "bad_command")
+        self.assertEqual(len(log.output), 2)
 
     async def test_gcode_when_idle(self):
         await self.start(gcode="SET_NEXT_SPOOL_ID SPOOL_ID={spool_id}")

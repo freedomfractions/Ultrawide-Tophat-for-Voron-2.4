@@ -324,6 +324,7 @@ class Moonraker:
         self.writer = None
         self.next_id = 1
         self.pending = {}
+        self.told = False  # the log has said that Moonraker can't be reached
 
     @property
     def connected(self):
@@ -371,7 +372,9 @@ class Moonraker:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001 - Moonraker restarts; keep trying
-                LOG.debug("moonraker: %s", e)
+                LOG.log(logging.DEBUG if self.told else logging.WARNING, "no connection to Moonraker (%s): %s",
+                        self.settings.moonraker, e)
+                self.told = True
             await asyncio.sleep(3)
 
     async def _session(self):
@@ -383,6 +386,7 @@ class Moonraker:
                 "client_name": AGENT, "version": VERSION, "type": "agent",
                 "url": "https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4"})
             LOG.info("connected to Moonraker")
+            self.told = False
             await self.on_connect()
             await reading
         finally:
@@ -447,6 +451,7 @@ class Service:
         self.reader = Reader(settings, self.on_reader_message, self.on_reader_state, opener, ports)
         self.moonraker = Moonraker(settings, handlers, self.on_moonraker, connector)
         self.present = {}  # uid -> the last "tag" event sent for it
+        self.fault_told = -600.0  # when "reader_fault" was last passed on
         self.writes = {}  # write id -> future of its "written" message
 
     # -- reader --------------------------------------------------------------------------------
@@ -486,6 +491,12 @@ class Service:
         elif ev == "hello":
             self.moonraker.event("reader", self.reader_state())
         elif ev == "error":
+            # A PN5180 that stopped answering reports it on every pass, a few times a second.
+            now = time.monotonic()
+            if msg.get("error") == "reader_fault":
+                if now - self.fault_told < 600:
+                    return
+                self.fault_told = now
             LOG.warning("reader: %s %s", msg.get("error"), msg.get("detail", ""))
             self.moonraker.event("reader_error", {"error": msg.get("error"), "detail": msg.get("detail")})
 
@@ -498,10 +509,12 @@ class Service:
         if msg.get("ndef"):
             try:
                 records = tags.parse_ndef(bytes.fromhex(msg["ndef"]))
-                out["records"] = [r.describe() for r in records]
-                out["content"] = tags.content(records)
-            except ValueError:
-                out["ndef_status"] = "parse_failed"
+                said, content = [r.describe() for r in records], tags.content(records)
+                json.dumps([said, content], allow_nan=False)  # what can't be sent counts as unreadable too
+                out["records"], out["content"] = said, content
+            except Exception as e:  # noqa: BLE001 - anything can be on a tag; its serial number still counts
+                LOG.warning("tag %s: can't read what is on it: %s", uid, e or e.__class__.__name__)
+                out["ndef_status"], records = "parse_failed", []
         if self.settings.spoolman:
             out["spoolman"] = await self.spoolman_scan(msg, records)
         if uid not in self.present:

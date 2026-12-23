@@ -2,7 +2,7 @@
 
 Runs on the printer's board, next to Moonraker. It connects the reader on USB ([firmware](../firmware/README.md)) to Moonraker, so the dashboard and every other Moonraker client hear about each tag held against the reader.
 
-**Status:** tested with a pretend reader and a pretend Moonraker, and its connection checked against a real Moonraker (v0.11). Not yet run with a real reader.
+**Status:** running on one printer (Raspberry Pi 4, Raspberry Pi OS Bullseye, Python 3.9) with a real reader and an NTAG215 tag. OpenPrintTag (ICODE SLIX2) has only been tested with made-up tags.
 
 Plain Python 3.9 or newer, no packages to install.
 
@@ -45,7 +45,8 @@ journalctl -u tophat-nfc -f              # watch it
 
 | Setting | Default | |
 |---|---|---|
-| `serial` | `auto` | The reader's port. `auto` tries Espressif USB devices only (`/dev/serial/by-id/*Espressif*`), never Klipper's boards . `pretend` runs without a reader (below) |
+| `serial` | `auto` | The reader's port. `auto` tries Espressif USB devices only (`/dev/serial/by-id/*Espressif*`), never Klipper's boards. `pretend` runs without a reader (below) |
+| `moonraker_socket` | `~/printer_data/comms/moonraker.sock` | Moonraker's socket. `install.sh` fills it in when the data folder has another name. With several printers on one board it takes the first: check that it is the one with the reader |
 | `spoolman` | `yes` | Look up every tag in Spoolman |
 | `reader_id` | the board's hostname | How the reader shows up in Spoolman |
 | `reader_name` | `Tophat NFC reader` | |
@@ -74,7 +75,7 @@ A `tag` event:
 ```json
 {
   "uid": "04A1B2C3D4E5F6", "tech": "nfc-a", "type": "ntag215", "ndef_status": "ok", "time": 1766250000.0,
-  "records": [{"kind": "uri", "value": "http://voron26252.lan:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12"}],
+  "records": [{"kind": "uri", "value": "http://voron.local:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12"}],
   "content": {"format": "spool_id_link", "spool_id": 12},
   "spoolman": {"matched_spool_id": 12, "spool": {"id": 12, "...": "..."}, "matched_filament_id": null, "filament": null, "decoded": null}
 }

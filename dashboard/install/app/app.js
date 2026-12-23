@@ -16,6 +16,7 @@ function say(t, bad) {
 const fail = e => say(e.message || String(e), 1);
 
 // ---------- sending to the printer
+// true when the printer took it
 async function send(g, kind, label) {
   let held = false;
   try {
@@ -31,6 +32,7 @@ async function send(g, kind, label) {
     }
     say(label);
     await printer.rpc('printer.gcode.script', { script: g });
+    return true;
   } catch (e) {
     fail(e);
   } finally {
@@ -449,6 +451,7 @@ function rail() {
 }
 function paint() {
   tripSee();
+  spWatch();
   document.documentElement.dataset.accent = prefs.accent;
   rest = resting();
   alertBox();
@@ -470,9 +473,12 @@ function paint() {
     e.hidden = false;
     e.style.width = x + 'px';
     e.style.order = open.indexOf(k) * 2;
-    $('.grip', e).style.display = $('.hd [data-tog]', e).style.display = full ? 'none' : '';
     const big = full == k || expanded.has(k),
-      fb = $('.hd [data-full]', e);
+      fb = $('.hd [data-full]', e),
+      alone = k == 'spools' && !!spBack; // full screen, and only that: ✕ closes it and brings the cards back
+    $('.grip', e).style.display = full ? 'none' : '';
+    $('.hd [data-tog]', e).style.display = full && !alone ? 'none' : '';
+    fb.hidden = alone;
     setHTML(fb, icon(full ? 'small' : 'full'));
     fb.ariaLabel = full ? 'Back to normal' : big ? 'Whole screen' : 'Expand';
     fb.classList.toggle('on', big && !full);
@@ -504,8 +510,6 @@ function paint() {
     }
     if (k == 'spools') {
       const h = spHeader(t);
-      $('[data-full]', e).hidden = !!spBack; // it is full screen already, and only that
-      if (spBack) $('.hd [data-tog]', e).style.display = ''; // so ✕ closes it and brings the cards back
       setHTML($('.hd span', e), h.title);
       setHTML($('.hd i', e), h.extra);
     } else {
@@ -563,6 +567,7 @@ function alertBox() {
 function apply(n) {
   const l = prefs.layouts[n];
   if (!l) return;
+  spBack = null; // this replaces what Spools was going to bring back
   open = l.map(x => x[0]);
   cardWidths = {};
   l.forEach(([k, x]) => {
@@ -659,14 +664,21 @@ function parseConf(t) {
   const was = prefs.auto;
   text = t;
   prefs = Conf.parse(t);
-  if (prefs.auto != was) auto = prefs.auto;
+  if (prefs.auto != was) spBack ? (spBack.auto = prefs.auto) : (auto = prefs.auto);
   discover();
 }
 function useConf() {
   bgBad = '';
+  // Spools has the screen: this changes what is under it, and Spools stays (a dropped connection comes by here too)
+  const under = spBack;
+  if (under) {
+    spBack = null;
+    ({ open, expanded, full, auto, layName, changed, cardWidths } = under);
+  }
   if (layName && prefs.layouts[layName]) {
     if (!changed) apply(layName);
   } else apply(prefs.when.idle || Object.keys(prefs.layouts)[0]);
+  if (under) prefs.spFull ? spTakeOver() : open.includes('spools') || open.push('spools');
   if (prefs.warn.length)
     say(
       `${FILE.replace(/^.*\//, '')}: ${prefs.warn[0]}${prefs.warn.length > 1 ? ` (and ${prefs.warn.length - 1} more, see Setup)` : ''}`,
@@ -1576,6 +1588,10 @@ document.addEventListener('click', ev => {
     applied = null;
     arranged = 0;
     say('Auto: the layout follows the printer');
+    if (spBack) {
+      spBack.auto = true;
+      return spGiveBack();
+    }
     return tick();
   }
   if (d.preset) {
@@ -2109,6 +2125,7 @@ async function info() {
 let dashVersion = null;
 async function start() {
   live = true;
+  SP.heard = false; // what AFC said while the connection was down is in the history
   await loadConf();
   try {
     dashVersion =

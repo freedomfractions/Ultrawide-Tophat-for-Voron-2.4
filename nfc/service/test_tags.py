@@ -55,7 +55,7 @@ def opt_record(main=OPT_MAIN, aux=None):
 
 class Ndef(unittest.TestCase):
     def test_uri_round_trip_with_prefix(self):
-        uri = "http://voron26252.lan:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=5"
+        uri = "http://voron.local:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=5"
         rec = tags.uri_record(uri)
         self.assertEqual(rec.payload[0], 3)  # "http://"
         [back] = tags.parse_ndef(tags.encode_ndef([rec]))
@@ -78,6 +78,9 @@ class Ndef(unittest.TestCase):
         data = tags.encode_ndef([tags.text_record("hello")])
         with self.assertRaises(ValueError):
             tags.parse_ndef(data[:-2])
+        for n in range(1, len(data)):
+            with self.assertRaises(ValueError):
+                tags.parse_ndef(data[:n])
 
     def test_describe(self):
         self.assertEqual(tags.uri_record("https://a.b").describe(), {"kind": "uri", "value": "https://a.b"})
@@ -86,7 +89,7 @@ class Ndef(unittest.TestCase):
 
 class Content(unittest.TestCase):
     def test_hand_written_spool_link(self):
-        rec = tags.uri_record("http://voron26252.lan:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12")
+        rec = tags.uri_record("http://voron.local:7125/printer/gcode/script?script=SET_NEXT_SPOOL_ID%20SPOOL_ID=12")
         self.assertEqual(tags.content([rec]), {"format": "spool_id_link", "spool_id": 12})
 
     def test_spoolman_links(self):

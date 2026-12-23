@@ -24,7 +24,13 @@ case $STATE in printing|paused) die "A print is running. Run this again when it 
 
 say "1. Settings"
 if [ -f "$CFG/tophat-nfc.conf" ]; then echo "Keeping $CFG/tophat-nfc.conf"
-else cp "$D/tophat-nfc.conf.example" "$CFG/tophat-nfc.conf"; echo "Wrote $CFG/tophat-nfc.conf (edit it in Mainsail or Fluidd)"; fi
+else
+  cp "$D/tophat-nfc.conf.example" "$CFG/tophat-nfc.conf"
+  # another data folder (several printers on one board): Moonraker's socket is in there too
+  [ "$CFG" = "$HOME/printer_data/config" ] ||
+    sed -i "s|^#moonraker_socket:.*|moonraker_socket: $(dirname "$CFG")/comms/moonraker.sock|" "$CFG/tophat-nfc.conf"
+  echo "Wrote $CFG/tophat-nfc.conf (edit it in Mainsail or Fluidd)"
+fi
 
 say "2. The service (this may ask for your password)"
 id -nG "$U" | grep -qw dialout || { sudo usermod -aG dialout "$U"; echo "Added $U to the dialout group, for the USB port"; }

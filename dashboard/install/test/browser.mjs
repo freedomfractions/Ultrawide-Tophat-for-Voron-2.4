@@ -9,8 +9,7 @@ import { pathToFileURL } from 'url';
 const out = path.resolve(process.argv[2] || 'shots'),
   live = process.argv[3];
 fs.mkdirSync(out, { recursive: true });
-const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'vdash-')),
-  port = 9300 + Math.floor(Math.random() * 500);
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'vdash-'));
 const extra = (process.env.CHROME_ARGS || '').split('|').filter(Boolean);
 const ch = spawn(
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -19,7 +18,7 @@ const ch = spawn(
     '--no-first-run',
     '--hide-scrollbars',
     `--user-data-dir=${prof}`,
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0', // a free one: runs side by side must not end up in the same browser
     '--window-size=1600,900',
     ...extra,
     'about:blank',
@@ -31,6 +30,7 @@ let t;
 for (let i = 0; i < 50 && !t; i++) {
   await sleep(200);
   try {
+    const [port] = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n');
     t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type == 'page');
   } catch {}
 }
@@ -87,8 +87,12 @@ const box = async s =>
 const tap = async s => {
   const b = await box(s);
   if (!b) throw new Error('nothing to tap: ' + s);
-  for (const type of ['mousePressed', 'mouseReleased'])
-    await cmd('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
+  // both at once: on a busy computer a wait in between turns the tap into a press-and-hold
+  await Promise.all(
+    ['mousePressed', 'mouseReleased'].map(type =>
+      cmd('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 })
+    )
+  );
   await sleep(130);
 };
 const press = async (s, ms) => {
@@ -1985,7 +1989,9 @@ try {
         /Hold a spool to the reader/.test(await ev(`card('spools').textContent`))
       );
       await ev(`printer.tap('04D2D2E1F0A9C1')`);
-      await sleep(400);
+      // a busy computer can take longer than 0.4 s to draw the first one
+      for (let i = 0; i < 30 && !/Inland/.test(await ev(`card('spools').textContent`)); i++)
+        await sleep(100);
       ok(
         'spools: a tap opens the spool',
         /Inland ABS Natural/.test(await ev(`card('spools').textContent`))
@@ -2178,6 +2184,21 @@ try {
         'spools: closing brings the cards back',
         (await ev(`open.join()+'/'+full`)) == 'print,temps/null'
       );
+      // a slow finger: the button has to stay put while the card is drawn again
+      await tap('#rail [data-tog="spools"]');
+      await sleep(400);
+      const x = await box('[data-k="spools"] .hd [data-tog="spools"]');
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await cmd('Input.dispatchMouseEvent', {
+          type,
+          x: x.x,
+          y: x.y,
+          button: 'left',
+          clickCount: 1,
+        });
+        await sleep(type == 'mousePressed' ? 1200 : 300);
+      }
+      ok('spools: a slow press closes it too', (await ev('open.join()')) == 'print,temps');
       await tap('#rail [data-tog="spools"]');
       await sleep(300);
       await tap('#rail [data-tog="temps"]');
@@ -2208,6 +2229,244 @@ try {
         (await ev('open.join()')) == 'print,temps,spools'
       );
       await ev(`prefs.spFull=true;open=[];paint()`);
+    }
+    // the Spools card when things go wrong, or out of order
+    {
+      const LANES = ['lane1', 'lane2', 'lane3', 'lane4'],
+        text = () => ev(`card('spools').textContent`),
+        toast = () => ev(`$('#toast').textContent`),
+        inLane = l => ev(`klipperStatus['AFC_stepper ${l}'].spool_id`),
+        sent = async re => ((await ev('printer.log.join("\\n")')).match(re) || []).length,
+        reader = (event, data) =>
+          ev(
+            `printer.emit('notify_agent_event',${JSON.stringify({ agent: 'tophat-nfc', event, data })})`
+          ),
+        tagSays = (uid, spoolman) =>
+          reader('tag', {
+            uid,
+            tech: 'nfc-a',
+            type: 'ntag215',
+            records: [],
+            content: null,
+            spoolman,
+          });
+      const fresh = async (cards = `['print','temps']`) => {
+        await ev(
+          `if(popOn)shut();spGiveBack();printer.scene('idle');printer.log.length=0;$('#toast').textContent='';auto=false;open=${cards};` +
+            `expanded=new Set();full=null;SP.view='home';SP.lane=SP.wiz=SP.tag=null;SP.linking=false;paint()`
+        );
+        for (const l of LANES)
+          await ev(
+            `printer.push({'AFC_stepper ${l}':{load:true,prep:true,spool_id:null,material:'',weight:950}})`
+          );
+        await ev(`printer.gcode('SET_NEXT_SPOOL_ID')`);
+        await ev(`spGet(true)`);
+        await sleep(300);
+        await ev(`printer.log.length=0`);
+      };
+      // a queued spool that is put in a lane by hand
+      await fresh(`['spools']`);
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=6')`);
+      await ev(`SP.sel=6;SP.view='spool';expanded.add('spools');paint()`);
+      await sleep(300);
+      await tap('#scr [data-sp="lane"][data-v="lane2"]');
+      await sleep(500);
+      await ev(`printer.fill('lane3')`);
+      await sleep(300);
+      ok(
+        'spools: put in by hand, the next lane does not get it too',
+        (await inLane('lane2')) == 6 && (await inLane('lane3')) === null,
+        `${await inLane('lane2')} ${await inLane('lane3')}`
+      );
+      // the tag of a used-up spool, on a new one, with an impatient finger
+      await fresh();
+      await ev(`printer.tap('04FF00112233AA')`);
+      await sleep(400);
+      await tap('#pop [data-i="1"]');
+      await sleep(300);
+      ok('spools: says whose tag it is', /It's on spool #5/.test(await text()), await text());
+      await look('spools-tag-taken');
+      const n = await ev('SP.spools.length');
+      await tap('#scr [data-sp="define"]');
+      await tap('#scr [data-sp="fil"][data-v="5"]');
+      await tap('#scr [data-sp="amt"][data-v="500"]');
+      await tap('#scr [data-sp="to3"]');
+      ok('spools: and that it moves', /from #5/.test(await text()), await text());
+      await ev(`spoolsTap({sp:'save'});SP.wiz&&spoolsTap({sp:'save'})`);
+      await sleep(500);
+      ok(
+        'spools: a double tap saves one spool',
+        (await ev('SP.spools.length')) == n + 1,
+        String((await ev('SP.spools.length')) - n)
+      );
+      ok(
+        'spools: and it has the tag now',
+        await ev(`spHolder('04FF00112233AA').id==SP.sel&&!spById(5).tags.length&&SP.view=='spool'`)
+      );
+      // a tag that Spoolman has on a filament
+      await fresh();
+      await ev(
+        `printer.rpc('server.spoolman.proxy',{request_method:'POST',path:'/v1/filament/3/tag',body:{uid:'04F1F1F1F1F1F1',format:'ntag'}})`
+      );
+      await ev(`spGet(true)`);
+      await ev(`printer.tap('04F1F1F1F1F1F1')`);
+      await sleep(300);
+      const n2 = await ev('SP.spools.length');
+      await tap('#scr [data-sp="define"]');
+      await tap('#scr [data-sp="fil"][data-v="3"]');
+      await tap('#scr [data-sp="amt"][data-v="1000"]');
+      await tap('#scr [data-sp="to3"]');
+      if (await ev(`!!card('spools').querySelector('[data-sp=dupok]')`))
+        await tap('#scr [data-sp="dupok"]');
+      await tap('#scr [data-sp="save"]');
+      await sleep(500);
+      ok(
+        'spools: a tag on a filament asks',
+        /belongs to a filament/.test(await ev(`$('#pop').textContent`)),
+        await toast()
+      );
+      await tap('#pop [data-i="1"]');
+      await sleep(600);
+      ok(
+        'spools: and moves, with one spool made',
+        (await ev(`(spHolder('04F1F1F1F1F1F1')||{}).id==SP.sel`)) &&
+          (await ev('SP.spools.length')) == n2 + 1 &&
+          (await sent(/POST \/v1\/spool\/\d+\/tag/g)) == 2
+      );
+      // a lane, or a tag, being picked when the card is closed
+      await fresh();
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await tap('#scr [data-sp="fill"][data-v="lane2"]');
+      await tap('[data-k="spools"] .hd [data-tog="spools"]');
+      await sleep(300);
+      await ev(`printer.tap('04D2D2E1F0A9C1')`);
+      await sleep(400);
+      ok(
+        'spools: closed while picking, a later tag is just a tag',
+        (await inLane('lane2')) === null && (await ev(`SP.view+SP.sel+' '+SP.queued`)) == 'spool2 2'
+      );
+      await fresh();
+      await ev(`printer.tap('04C0C0C0C0C001')`);
+      await sleep(300);
+      await tap('#scr [data-sp="pick"]');
+      await tap('[data-k="spools"] .hd [data-tog="spools"]');
+      await sleep(300);
+      await ev(`printer.tap('04C0C0C0C0C002')`);
+      await sleep(300);
+      ok('spools: and a new one is that one', /04C0C0C0C0C002/.test(await text()), await text());
+      await fresh(`['spools']`);
+      await ev(`expanded.add('spools');paint()`);
+      await tap('#scr [data-sp="fill"][data-v="lane2"]');
+      await ev(`paint()`);
+      ok('spools: a pick waits', (await ev('SP.lane')) == 'lane2');
+      await ev(`wake=Date.now()-61000;paint()`);
+      ok('spools: but not for ever', (await ev('SP.lane')) === null);
+      // the settings are read again (also after a dropped connection) while Spools has the screen
+      await fresh();
+      await ev(`auto=true;applied=null;arranged=0;tick()`);
+      await sleep(400);
+      const was = await ev('open.join()');
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await ev(`useConf()`);
+      await sleep(400);
+      ok(
+        'spools: stays through a reconnect',
+        (await ev(`open.join()+'/'+full`)) == 'spools/spools'
+      );
+      await tap('[data-k="spools"] .hd [data-tog="spools"]');
+      await sleep(400);
+      ok(
+        'spools: and the cards and Auto come back',
+        (await ev(`open.join()+' '+auto`)) == was + ' true',
+        await ev(`open.join()+' '+auto`)
+      );
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await ev(`auto=false;apply('Printing')`);
+      await sleep(300);
+      await tap('#rail [data-tog="move"]');
+      await sleep(300);
+      ok(
+        'spools: a layout picked meanwhile stays',
+        (await ev(`layName+' '+auto+' '+open.includes('move')`)) == 'Printing false true',
+        await ev(`layName+' '+auto+' '+open.join()`)
+      );
+      // a lane takes the queued spool while the card is closed, and the lane is empty again later
+      await fresh();
+      await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=6')`);
+      await sleep(200);
+      await ev(`printer.fill('lane3')`);
+      await sleep(300);
+      await ev(`printer.push({'AFC_stepper lane3':{load:false,prep:false,spool_id:null}})`);
+      await sleep(200);
+      ok('spools: a closed card sees the lane take it', (await ev('SP.queued')) === null);
+      await ev(`SP.heard=false;spKlipperReady(true)`);
+      await sleep(300);
+      ok('spools: also after a restart of the screen', (await ev('SP.queued')) === null);
+      // a tag while another question is open
+      await fresh();
+      await tap('[data-setup]');
+      await sleep(300);
+      await ev(`printer.tap('04D2D2E1F0A9C1')`);
+      await sleep(300);
+      ok(
+        'spools: a tag waits for the open question',
+        !(await sent(/SET_NEXT_SPOOL_ID/g)) &&
+          /Close this first/.test(await toast()) &&
+          (await ev('popOn'))
+      );
+      // Spoolman does not answer the reader
+      await fresh();
+      await tagSays('04D2D2E1F0A9C1', { error: 'timeout' });
+      await sleep(300);
+      ok('spools: a failed lookup still knows its spool', (await ev('SP.view+SP.sel')) == 'spool2');
+      await tagSays('04E0E0E0E0E0E0', { error: 'timeout' });
+      await sleep(300);
+      ok(
+        'spools: or says it failed',
+        /could not look it up: timeout/.test(await text()),
+        await text()
+      );
+      // the reader's own state
+      await fresh(`['spools']`);
+      await reader('several', { count: 1 });
+      ok('spools: one tag left is not two', !/Two tags/.test(await toast()));
+      await reader('several', { count: 2 });
+      ok('spools: two are', /Two tags/.test(await toast()));
+      await reader('reader', { connected: true, port: 'x', reader: false });
+      await sleep(200);
+      ok('spools: says when the NFC board is dead', /NFC board does not answer/.test(await text()));
+      await look('spools-dead-reader');
+      await reader('disconnected');
+      await sleep(200);
+      ok('spools: and when the service stops', !/Hold a spool to the reader/.test(await text()));
+      await reader('reader', { connected: true, port: 'demo' });
+      // a spool Spoolman has no weight for
+      await fresh(`['spools']`);
+      await ev(
+        `printer.rpc('server.spoolman.proxy',{request_method:'PATCH',path:'/v1/spool/3',body:{initial_weight:null,remaining_weight:null}})`
+      );
+      await ev(`spGet(true)`);
+      await ev(`SP.sel=3;SP.view='spool';expanded.add('spools');paint()`);
+      await sleep(300);
+      ok('spools: an unknown weight is not 0 g', /\? g/.test(await text()));
+      await look('spools-no-weight');
+      await tap('#scr [data-sp="weigh"]');
+      for (const k of ['7', '0', '0', 'Set']) await tap(`#pop [data-n="${k}"]`);
+      await sleep(400);
+      ok('spools: weighing sets it', (await ev('spById(3).remaining_weight')) > 0, await toast());
+      await ev(
+        `printer.rpc('server.spoolman.proxy',{request_method:'PATCH',path:'/v1/spool/3',body:{initial_weight:null,remaining_weight:null}})`
+      );
+      await ev(`spGet(true)`);
+      await tap('#scr [data-sp="usedup"]');
+      await tap('#pop [data-i="1"]');
+      await sleep(400);
+      ok('spools: used up without a weight', await ev('spById(3).archived'), await toast());
+      await fresh('[]');
+      await ev(`printer.scene('idle')`);
     }
     // other people's printers
     for (const [kind, want] of Object.entries({

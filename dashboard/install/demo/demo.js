@@ -177,10 +177,16 @@ window.DEMO = (() => {
     if ((m = path.match(/^\/v1\/spool\/(\d+)(\/tag(?:\/(\w+))?)?$/))) {
       const s = SPOOLS.find(x => x.id == m[1]);
       if (!s) return nope(404, 'No such spool');
-      if (method == 'PATCH') return ok(Object.assign(s, body));
+      if (method == 'PATCH') {
+        if (body.remaining_weight != null && !(body.initial_weight || s.initial_weight))
+          return nope(400, 'remaining_weight can only be used if initial_weight is set.');
+        return ok(Object.assign(s, body));
+      }
       if (method == 'POST' && m[2]) {
         const h = SPOOLS.find(x => x.tags.some(t => t.uid == body.uid));
         if (h && h != s) return nope(409, `Tag ${body.uid} is linked to spool ${h.id}`);
+        const fh = FIL.find(x => (x.tags || []).some(t => t.uid == body.uid));
+        if (fh) return nope(409, `Tag ${body.uid} is linked to filament ${fh.id}`);
         if (!h) s.tags.push({ uid: body.uid, format: body.format, added: day(0) });
         return ok(s);
       }
@@ -188,6 +194,12 @@ window.DEMO = (() => {
         s.tags = s.tags.filter(t => t.uid != m[3]);
         return ok(null);
       }
+    }
+    if ((m = path.match(/^\/v1\/filament\/(\d+)\/tag(?:\/(\w+))?$/))) {
+      const f = FIL.find(x => x.id == m[1]);
+      f.tags = (f.tags || []).filter(t => t.uid != m[2]);
+      if (method == 'POST') f.tags.push({ uid: body.uid, format: body.format });
+      return ok(null);
     }
     return nope(404, 'Not in the demo');
   };

@@ -99,6 +99,8 @@ def parse_ndef(data):
         tlen = data[i + 1]
         i += 2
         if sr:
+            if i >= len(data):
+                raise ValueError("record length cut short")
             plen = data[i]
             i += 1
         else:
@@ -108,6 +110,8 @@ def parse_ndef(data):
             i += 4
         idlen = 0
         if il:
+            if i >= len(data):
+                raise ValueError("record id cut short")
             idlen = data[i]
             i += 1
         rtype, rid = data[i:i + tlen], data[i + tlen:i + tlen + idlen]

@@ -115,11 +115,19 @@ function spEvent(m) {
   if (m.event == 'reader') {
     SP.agent = true;
     SP.reader = d;
+  } else if (m.event == 'disconnected') {
+    SP.agent = false; // Moonraker's own event: the service stopped
+    SP.reader = null;
   } else if (m.event == 'tag') {
-    spBringUp();
-    spTag(d);
-  } else if (m.event == 'several') say('Two tags on the reader. Hold one spool at a time.');
-  else if (m.event == 'reader_error') say('Reader: ' + (d.detail || d.error), 1);
+    if (popOn && popOn != 'spools')
+      say('Close this first, then hold the spool to the reader again', 1);
+    else {
+      spBringUp();
+      spTag(d);
+    }
+  } else if (m.event == 'several') {
+    if (d.count > 1) say('Two tags on the reader. Hold one spool at a time.');
+  } else if (m.event == 'reader_error') say('Reader: ' + (d.detail || d.error), 1);
   draw();
 }
 
@@ -144,6 +152,7 @@ const spHex = s => {
   return /^[0-9a-f]{6}$/i.test(h) ? '#' + h : '#7d8a93';
 };
 const spLeft = s => Math.max(0, Math.round(s.remaining_weight ?? 0));
+const spGram = s => (s.remaining_weight == null ? 'unknown amount' : spLeft(s) + ' g');
 const spFull = s => s.initial_weight || spFil(s).weight || 1000;
 const spEmpty = s =>
   s.spool_weight ?? spFil(s).spool_weight ?? spVen(spFil(s)).empty_spool_weight ?? null;
@@ -154,8 +163,9 @@ const spOther = () => !spAfc() && objects.some(o => o == 'mmu' || o == 'ercf');
 // One spool on the printer: Moonraker's active spool is what the filament gets counted on.
 const spOne = () => !spAfc() && !spOther();
 const spTagShort = u => (u && u.length > 8 ? u.slice(0, 4) + '…' + u.slice(-4) : u || '');
-const spHolder = uid =>
-  SP.spools.find(s => (s.tags || []).some(t => t.uid.toUpperCase() == uid.toUpperCase()));
+const spHas = uid => x => (x.tags || []).some(t => t.uid.toUpperCase() == uid.toUpperCase());
+const spHolder = uid => SP.spools.find(spHas(uid));
+const spFilHolder = uid => SP.filaments.find(spHas(uid)); // Spoolman can have a tag on a filament instead
 const spLastUse = s => {
   if (!s.last_used) return 'never used';
   const d = new Date(s.last_used),
@@ -186,6 +196,35 @@ function spGrow() {
     expanded.add('spools');
     touched();
   }
+}
+// On every redraw, also while the card is closed.
+function spWatch() {
+  // AFC took the queued spool: say where it went.
+  const l = SP.queued && spLaneOf(SP.queued);
+  if (l) {
+    spNote(`${laneName(l)} got #${SP.queued}`);
+    SP.queued = SP.was = null;
+    spForgot();
+  }
+  // Nobody touched the screen for a while: the next tag is not about this lane, or this tag, any more.
+  if (!open.includes('spools') || ((SP.lane || SP.linking) && Date.now() > wake + 60000))
+    spClosed();
+}
+// AFC has nothing queued from here on. The console history doesn't show that, so spQueueRead needs the time.
+const SP_FORGOT = 'ultrawide-dash.spool-next';
+function spForgot() {
+  try {
+    localStorage.setItem(SP_FORGOT, Date.now() / 1000);
+  } catch {
+    // storage switched off: an old queue may show after a restart of the screen
+  }
+}
+// The card was closed: a lane or tag being picked, or a half-made spool, doesn't wait for a later tag.
+function spClosed() {
+  if (SP.view == 'home' && !SP.lane && !SP.linking) return;
+  SP.wiz = SP.tag = null;
+  SP.linking = false;
+  spGo('home');
 }
 function spGo(view) {
   SP.view = view;
@@ -223,12 +262,13 @@ function spTag(t) {
   }
   if (SP.view == 'define' || SP.linking) return; // busy with something else
   const s = t.spoolman || {},
-    id = s.matched_spool_id;
+    known = (!t.spoolman || s.error) && spHolder(t.uid), // not looked up: go by the card's own list
+    id = known ? known.id : s.matched_spool_id;
   if (s.spool) {
     const i = SP.spools.findIndex(x => x.id == s.spool.id);
     i < 0 ? SP.spools.push(s.spool) : (SP.spools[i] = s.spool);
   }
-  if (SP.lane && id && !(s.spool && s.spool.archived)) return spPickedFor(SP.lane, id);
+  if (SP.lane && id && !(spById(id) || s.spool || {}).archived) return spPickedFor(SP.lane, id);
   SP.tag = t;
   if (id) {
     const sp = spById(id) || s.spool;
@@ -271,7 +311,7 @@ function spTapUse(id) {
   const a = spById(SP.active);
   spAsk(
     `The printer is using #${SP.active}`,
-    `${a ? `${spName(a)}, ${spLeft(a)} g left` : 'Spool #' + SP.active}. Put ${name} on instead?`,
+    `${a ? `${spName(a)}, ${spGram(a)} left` : 'Spool #' + SP.active}. Put ${name} on instead?`,
     [
       [`Keep #${SP.active}`, () => 0],
       [`Use #${id}`, () => spUseNow(id, true), 'go'],
@@ -315,8 +355,18 @@ async function spQueueRead() {
   if (!spAfc() || SP.heard) return;
   try {
     const g = (await printer.rpc('server.gcode_store', { count: 1000 })).gcode_store || [];
-    let id;
+    let id,
+      from = 0;
+    try {
+      from = +localStorage.getItem(SP_FORGOT) || 0;
+    } catch {
+      // storage switched off
+    }
     for (const x of g) {
+      if (x.time <= from) {
+        id = null;
+        continue;
+      }
       const m = x.type == 'response' && SP_AFC_SAYS.exec(x.message || '');
       if (m) id = /^\d+$/.test(m[2]) ? +m[2] : null;
       else if (
@@ -337,6 +387,7 @@ function spKlipperReady(starting) {
   if (starting) return spQueueRead();
   SP.queued = SP.was = null;
   SP.heard = true;
+  spForgot();
   draw();
 }
 // Undo puts back what AFC had before, not nothing.
@@ -397,14 +448,23 @@ const spUndoActive = () => spUseNow(SP.wasActive, true);
 function spToLane(id, laneId) {
   const l = lanes().find(x => x.id == laneId),
     had = l && l.spool_id && l.spool_id != id && spById(l.spool_id);
-  const doIt = () => {
-    if (SP.queued == id) SP.queued = null;
-    send(`SET_SPOOL_ID LANE=${laneId} SPOOL_ID=${id}`, 'spool', `#${id} into ${laneName(l)}`);
+  const doIt = async () => {
+    const q = SP.queued == id;
+    if (
+      !(await send(
+        `SET_SPOOL_ID LANE=${laneId} SPOOL_ID=${id}`,
+        'spool',
+        `#${id} into ${laneName(l)}`
+      ))
+    )
+      return;
+    // AFC keeps a queued spool until a lane is loaded: the next one would get this spool too
+    if (q && (!SP.queued || SP.queued == id)) spUnqueue();
   };
   if (had)
     return spAsk(
       `${laneName(l)} has #${had.id} in it`,
-      `${spName(had)}, ${spLeft(had)} g left. AFC will forget it and count ${laneName(l).toLowerCase()} as #${id}. Only if you swapped the spool by hand.`,
+      `${spName(had)}, ${spGram(had)} left. AFC will forget it and count ${laneName(l).toLowerCase()} as #${id}. Only if you swapped the spool by hand.`,
       [
         ['Cancel', () => 0],
         [`Put #${id} in ${laneName(l).toLowerCase()}`, doIt, 'warn'],
@@ -421,17 +481,18 @@ function spPickedFor(laneId, id) {
   spToLane(id, laneId);
 }
 // Links a tag to a spool, asking first when that would take it from another spool, or give the spool a second tag.
-async function spLink(id, uid, fmt) {
+async function spLink(id, uid, fmt, again) {
   const s = spById(id),
-    h = spHolder(uid);
+    h = spHolder(uid),
+    fh = !h && spFilHolder(uid);
   const finish = async () => {
     try {
-      if (h && h.id != id) await sm('DELETE', `/spool/${h.id}/tag/${encodeURIComponent(uid)}`);
+      await spTagOff(uid, h && h.id != id ? h : null, fh);
       await sm('POST', `/spool/${id}/tag`, { uid, format: fmt || null });
     } catch (e) {
-      if (e.status == 409) {
+      if (e.status == 409 && !again) {
         await spGet(true);
-        return spLink(id, uid, fmt); // held by something the card didn't know about: ask again
+        return spLink(id, uid, fmt, true); // held by something the card didn't know about: ask again
       }
       return fail(e);
     }
@@ -467,10 +528,19 @@ async function spLink(id, uid, fmt) {
         )
       : finish();
   if (h && h.id == id) return say(`That tag is #${id}'s already`);
+  if (fh)
+    return spAsk(
+      'This tag belongs to a filament',
+      `Spoolman has it on ${spName({ filament: fh })}, not on one spool. Move it to #${id} ${spName(s)}?`,
+      [
+        ['Cancel', () => 0],
+        [`Move it to #${id}`, second, 'warn'],
+      ]
+    );
   if (h)
     return spAsk(
       `This tag belongs to #${h.id}`,
-      `It is linked to ${spName(h)}${h.archived ? ' (used up)' : `, ${spLeft(h)} g left`}. Move it to #${id} ${spName(s)}?`,
+      `It is linked to ${spName(h)}${h.archived ? ' (used up)' : `, ${spGram(h)} left`}. Move it to #${id} ${spName(s)}?`,
       [
         ['Cancel', () => 0],
         [`Move it to #${id}`, second, 'warn'],
@@ -478,8 +548,15 @@ async function spLink(id, uid, fmt) {
     );
   second();
 }
+// Takes a tag off the spool or the filament that has it.
+async function spTagOff(uid, spool, filament) {
+  const t = `/tag/${encodeURIComponent(uid)}`;
+  if (spool) await sm('DELETE', `/spool/${spool.id}${t}`);
+  if (filament) await sm('DELETE', `/filament/${filament.id}${t}`);
+}
 function spAskNext(id, head) {
   const l = spLaneOf(id);
+  if (SP.queued == id && spAfc()) return spNote(`${head}. It loads next.`);
   if (spOne() && SP.active != id)
     return spAsk(
       head,
@@ -512,6 +589,11 @@ function spWeigh(s) {
     async v => {
       const g = Math.max(0, v - (e || 0));
       try {
+        // Spoolman counts down from the full weight, so that has to be set first
+        if (!s.initial_weight)
+          await sm('PATCH', `/spool/${s.id}`, {
+            initial_weight: Math.max(g, spFil(s).weight || 0),
+          });
         await sm('PATCH', `/spool/${s.id}`, { remaining_weight: g });
         say(`#${s.id}: ${Math.round(g)} g left`);
         spGet(true);
@@ -524,14 +606,17 @@ function spWeigh(s) {
 function spUsedUp(s) {
   spAsk(
     `Mark #${s.id} used up?`,
-    `${spName(s)} is archived in Spoolman, with ${spLeft(s)} g left. Its tag can go on a new spool.`,
+    `${spName(s)} is archived in Spoolman, with ${spGram(s)} left. Its tag can go on a new spool.`,
     [
       ['Cancel', () => 0],
       [
         'Used up',
         async () => {
           try {
-            await sm('PATCH', `/spool/${s.id}`, { archived: true, remaining_weight: 0 });
+            await sm('PATCH', `/spool/${s.id}`, {
+              archived: true,
+              ...(s.initial_weight ? { remaining_weight: 0 } : {}), // refused for a spool without a weight
+            });
             if (SP.queued == s.id) spUnqueue();
             spGo('home');
             spGet(true);
@@ -611,12 +696,12 @@ function spHeader(name) {
   const r = SP.reader,
     dot = !SP.agent
       ? ''
-      : `<small class="sp-rd ${r && r.connected ? '' : 'off'}"><i></i>${r && r.connected ? (r.port == 'pretend' ? 'Pretend reader' : 'Reader') : 'No reader'}</small>`;
+      : `<small class="sp-rd ${spReads(r) ? '' : 'off'}"><i></i>${spReads(r) ? (r.port == 'pretend' ? 'Pretend reader' : 'Reader') : 'No reader'}</small>`;
   const n = SP.note && SP.note.until > Date.now() ? SP.note : null;
   const t =
     {
       spool: 'Spool',
-      newtag: 'New tag',
+      newtag: SP.tag && spHolder(SP.tag.uid) ? 'Tag' : 'New tag',
       browse: SP.linking ? 'Pick its spool' : name,
       define: 'New spool',
     }[SP.view] || name;
@@ -635,12 +720,6 @@ function spoolsView(width) {
   }
   spGet(); // again after a minute
   if (SP.err && !SP.spools.length) return `<div class="empty">Spoolman: ${esc(SP.err)}</div>`;
-  // AFC took the queued spool: say where it went.
-  const l = SP.queued && spLaneOf(SP.queued);
-  if (l) {
-    spNote(`${laneName(l)} got #${SP.queued}`);
-    SP.queued = SP.was = null;
-  }
   const back =
     SP.view == 'home'
       ? ''
@@ -655,14 +734,16 @@ function spoolsView(width) {
     }[SP.view] || spHomeView;
   return `<div class="sp ${spBig() ? 'wide' : ''}">${back}${v(width)}</div>`;
 }
+// Connected, and its NFC board answers (older firmware doesn't say)
+const spReads = r => !!r && r.connected && r.reader !== false;
 function spReaderBox() {
   const r = SP.reader;
   if (!SP.agent) return '';
-  return r && r.connected
+  return spReads(r)
     ? `<div class="sp-reader"><div class="sp-wave">${icon('nfc')}</div><div><b>Hold a spool to the reader</b>` +
         `<div class="dim">${r.port == 'pretend' ? 'Pretend reader: tags come from pretend_tap' : 'On the NFC mark of the tophat'}</div></div></div>`
-    : `<div class="sp-reader off"><div class="sp-wave">${icon('nfc')}</div><div><b>Reader not connected</b>` +
-        `<div class="dim">Check its USB cable. Spools still work by hand.</div></div></div>`;
+    : `<div class="sp-reader off"><div class="sp-wave">${icon('nfc')}</div><div><b>${r && r.connected ? 'The NFC board does not answer' : 'Reader not connected'}</b>` +
+        `<div class="dim">Check its ${r && r.connected ? 'wiring' : 'USB cable'}. Spools still work by hand.</div></div></div>`;
 }
 function spNextBox() {
   if (spOne()) {
@@ -739,7 +820,7 @@ function spSpoolView() {
       ? `<div class="sp-banner">${icon('ok')}<span class="cut">The printer is using this spool` +
         `${SP.wasActive ? `, instead of #${SP.wasActive}${spById(SP.wasActive) ? ' ' + esc(spName(spById(SP.wasActive))) : ''}` : ''}</span>${spBtn('undouse', 'Undo')}</div>`
       : '';
-  const art = `<div class="sp-big">${spArt(s)}<b>${spLeft(s)} g</b><small class="dim">of ${Math.round(spFull(s))} g</small></div>`;
+  const art = `<div class="sp-big">${spArt(s)}<b>${s.remaining_weight == null ? '?' : spLeft(s)} g</b><small class="dim">${s.remaining_weight == null ? 'weigh it to set it' : `of ${Math.round(spFull(s))} g`}</small></div>`;
   if (!spBig())
     return `${banner}<div class="sp-one">${art}<div class="col">${head}<div class="r" style="margin-top:auto">${main}${spBtn('more', 'More')}</div></div></div>`;
   const lanesRow = spAfc()
@@ -767,25 +848,31 @@ function spNewTagView() {
     d = (t.spoolman || {}).decoded,
     old = c.spool_id && spById(c.spool_id),
     fil = (t.spoolman || {}).matched_filament_id;
-  const says = old
-    ? `It holds an old link for spool #${old.id}: <b>${esc(spName(old))}</b>, ${spLeft(old)} g left.`
-    : d && (d.name || d.material)
-      ? `It says: <b>${esc([d.vendor_name, d.name || d.material].filter(Boolean).join(' '))}</b>${d.weight ? `, ${Math.round(d.weight)} g` : ''}.`
-      : fil
-        ? `Spoolman knows it as a filament, not a spool yet.`
-        : c.format
-          ? `It holds ${esc(c.format.replace(/_/g, ' '))} data Spoolman doesn't know.`
-          : "Nothing on it, and Spoolman doesn't know it yet.";
+  const h = spHolder(t.uid),
+    err = (t.spoolman || {}).error;
+  const says = h
+    ? `It's on spool #${h.id}: <b>${esc(spName(h))}</b>${h.archived ? ' (used up)' : `, ${spGram(h)} left`}. A new spool takes it over.`
+    : err
+      ? `Spoolman could not look it up: ${esc(err)}. Hold it to the reader again.`
+      : old
+        ? `It holds an old link for spool #${old.id}: <b>${esc(spName(old))}</b>, ${spGram(old)} left.`
+        : d && (d.name || d.material)
+          ? `It says: <b>${esc([d.vendor_name, d.name || d.material].filter(Boolean).join(' '))}</b>${d.weight ? `, ${Math.round(d.weight)} g` : ''}.`
+          : fil
+            ? `Spoolman knows it as a filament, not a spool yet.`
+            : c.format
+              ? `It holds ${esc(c.format.replace(/_/g, ' '))} data Spoolman doesn't know.`
+              : "Nothing on it, and Spoolman doesn't know it yet.";
   const art = old ? spArt(old) : '<div class="spool sp-art none"></div>';
   return (
-    `<div class="sp-one"><div class="sp-big">${art}</div><div class="col"><div class="sp-name">New tag</div>` +
+    `<div class="sp-one"><div class="sp-big">${art}</div><div class="col"><div class="sp-name">${h ? 'Tag of #' + h.id : 'New tag'}</div>` +
     `<div class="sp-meta"><span class="sp-pill tg">${icon('nfc')}${esc(t.uid)}</span><span class="sp-pill">${esc(t.type || t.tech || '')}</span></div>` +
     `<div style="font-size:17px;line-height:1.35">${says}</div>` +
     (spBig()
       ? '<small class="dim" style="margin-top:auto">Spoolman links the tag by its serial number: nothing is written to it.</small>'
       : '') +
-    `</div><div class="col sp-acts">${old ? spBtn('linkold', `Link it to #${old.id}`, { cls: 'go' }) : ''}` +
-    `${spBtn('define', 'New spool', { cls: old ? '' : 'go' })}${spBtn('pick', "It's a spool I have")}${spBtn('home', 'Ignore it')}</div></div>`
+    `</div><div class="col sp-acts">${old && !h ? spBtn('linkold', `Link it to #${old.id}`, { cls: 'go' }) : ''}` +
+    `${spBtn('define', 'New spool', { cls: old && !h ? '' : 'go' })}${spBtn('pick', "It's a spool I have")}${spBtn('home', 'Ignore it')}</div></div>`
   );
 }
 function spList(where) {
@@ -812,7 +899,7 @@ function spTile(s) {
   const l = spLaneOf(s.id);
   return (
     `<button class="sp-tile" data-sp="open" data-v="${s.id}">${spArt(s)}<span class="sp-t"><b>${esc(spName(s))}</b>` +
-    `<small>#${s.id} · ${esc(spFil(s).material || '')} · ${spLeft(s)} g</small><span class="sp-meta">` +
+    `<small>#${s.id} · ${esc(spFil(s).material || '')} · ${s.remaining_weight == null ? '?' : spLeft(s)} g</small><span class="sp-meta">` +
     `${l ? `<span class="sp-pill inl">${esc(laneName(l))}</span>` : ''}${SP.queued == s.id ? '<span class="sp-pill q">Next</span>' : ''}${spOne() && SP.active == s.id ? '<span class="sp-pill q">In use</span>' : ''}` +
     `${(s.tags || []).length ? `<span class="sp-pill tg">${icon('nfc')}</span>` : ''}</span></span></button>`
   );
@@ -959,8 +1046,10 @@ const spGrams = (w, f) =>
       : w.amt
   );
 async function spSaveFilament() {
-  const w = SP.wiz,
-    v = SP.vendors.find(x => x.id == w.nv),
+  const w = SP.wiz;
+  if (w.busy) return; // a second tap while Spoolman is still saving
+  w.busy = true;
+  const v = SP.vendors.find(x => x.id == w.nv),
     [nozzle, bed, density] = MATERIALS[w.nm],
     colour = COLOURS.find(c => c[1] == w.nh)[0];
   try {
@@ -981,30 +1070,48 @@ async function spSaveFilament() {
   } catch (e) {
     fail(e);
   }
+  w.busy = false;
   draw();
 }
 async function spSaveSpool(next) {
   const w = SP.wiz,
     f = SP.filaments.find(x => x.id == w.fil);
+  if (w.busy) return; // a second tap would make a second spool
+  w.busy = true;
+  let s,
+    bad = null;
   try {
-    const s = await sm('POST', '/spool', {
+    s = await sm('POST', '/spool', {
       filament_id: f.id,
       initial_weight: f.weight || 1000,
       remaining_weight: spGrams(w, f),
       location: w.loc || null,
     });
-    if (w.move) await sm('DELETE', `/spool/${w.move}/tag/${encodeURIComponent(w.uid)}`);
-    if (w.uid) await sm('POST', `/spool/${s.id}/tag`, { uid: w.uid, format: w.fmt || null });
-    SP.wiz = null;
-    SP.tag = null;
+  } catch (e) {
+    w.busy = false;
+    fail(e);
+    return draw();
+  }
+  // The spool exists now, so these steps are over whatever the tag does: saving again would make another one.
+  if (w.uid)
+    try {
+      await spTagOff(w.uid, w.move && { id: w.move });
+      await sm('POST', `/spool/${s.id}/tag`, { uid: w.uid, format: w.fmt || null });
+    } catch (e) {
+      bad = e;
+    }
+  await spGet(true);
+  if (!spById(s.id)) SP.spools.push(s); // Spoolman went quiet in between
+  if (SP.wiz == w) {
+    SP.wiz = SP.tag = null;
     SP.sel = s.id;
     spGo('spool');
-    await spGet(true);
-    if (next) spAfc() ? spQueue(s.id, true) : spUseNow(s.id, true);
-    spNote(`Spool #${s.id} saved${w.uid ? ', tag linked' : ''}`);
-  } catch (e) {
-    fail(e);
   }
+  if (next) spAfc() ? spQueue(s.id, true) : spUseNow(s.id, true);
+  if (!bad) spNote(`Spool #${s.id} saved${w.uid ? ', tag linked' : ''}`);
+  else if (bad.status == 409)
+    spLink(s.id, w.uid, w.fmt, true); // it is on something else: ask
+  else say(`Spool #${s.id} is saved, but not its tag: ${bad.message}`, 1);
   draw();
 }
 
@@ -1024,7 +1131,9 @@ function spoolsTap(d) {
       spGo('browse');
     },
     define: () => {
-      SP.wiz = { step: 1, uid: SP.tag && SP.tag.uid, fmt: SP.tag && spFmt(SP.tag) };
+      const uid = SP.tag && SP.tag.uid,
+        h = uid && spHolder(uid);
+      SP.wiz = { step: 1, uid, fmt: SP.tag && spFmt(SP.tag), move: h ? h.id : null };
       SP.linking = false;
       spGo('define');
     },
