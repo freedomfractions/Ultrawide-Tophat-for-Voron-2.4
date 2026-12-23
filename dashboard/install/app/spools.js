@@ -50,6 +50,7 @@ const SP = {
   where: 'all',
   mat: '',
   linking: false,
+  lane: null, // the lane whose spool is being picked (the lanes on the first page)
   note: null,
 };
 
@@ -182,6 +183,7 @@ function spGrow() {
 }
 function spGo(view) {
   SP.view = view;
+  SP.lane = null;
   if (['browse', 'define'].includes(view)) spGrow();
 }
 function spNote(text, undo) {
@@ -220,6 +222,7 @@ function spTag(t) {
     const i = SP.spools.findIndex(x => x.id == s.spool.id);
     i < 0 ? SP.spools.push(s.spool) : (SP.spools[i] = s.spool);
   }
+  if (SP.lane && id && !(s.spool && s.spool.archived)) return spPickedFor(SP.lane, id);
   SP.tag = t;
   if (id) {
     const sp = spById(id) || s.spool;
@@ -402,6 +405,14 @@ function spToLane(id, laneId) {
       ]
     );
   doIt();
+}
+// The spool picked for a lane that had none: tapped in the list, or held to the reader.
+function spPickedFor(laneId, id) {
+  const l = spLaneOf(id);
+  if (l) return say(`#${id} is in ${laneName(l).toLowerCase()} already`, 1);
+  if (printing() || paused()) return say('Locked while printing', 1);
+  spGo('home');
+  spToLane(id, laneId);
 }
 // Links a tag to a spool, asking first when that would take it from another spool, or give the spool a second tag.
 async function spLink(id, uid, fmt) {
@@ -662,12 +673,32 @@ function spNextBox() {
         `<b class="cut">#${q.id} ${esc(spName(q))}</b></div>${spBtn('unqueue', icon('x'), { cls: 'sp-x' })}</div>`
     : `<div class="sp-next"><div><small>The next lane you load gets</small><span class="dim">no spool set</span></div></div>`;
 }
+// Every lane and the spool AFC has for it. One with filament but no spool is easy to miss, and what it prints
+// is not counted on any spool: tapping it asks which one it is.
+function spLanesBox() {
+  const all = spAfc() ? lanes() : [];
+  if (!all.length) return '';
+  const lock = printing() || paused();
+  return `<div class="sp-in">${all
+    .map(x => {
+      const has = x.load || x.prep,
+        s = x.spool_id && spById(x.spool_id),
+        on = x.spool_id
+          ? [s ? spArt(s) : '', `#${x.spool_id} ${s ? esc(spName(s)) : ''}`, 'open', x.spool_id]
+          : ['', has ? 'No spool set' : 'Empty', 'fill', x.id];
+      return (
+        `<button data-sp="${on[2]}" data-v="${esc(on[3])}" class="${has && !x.spool_id ? 'w' : ''}" ${!x.spool_id && (!has || lock) ? 'disabled' : ''}>` +
+        `${on[0] || '<div class="spool sp-art none"></div>'}<span><b>${esc(laneName(x))}</b><small>${on[1]}</small></span></button>`
+      );
+    })
+    .join('')}</div>`;
+}
 function spHomeView() {
   const btns = `<div class="r">${spBtn('browse', 'All spools')}${spBtn('define', 'New spool')}</div>`;
   const side = `${spReaderBox() || `<div class="sp-reader"><div><b>${SP.spools.filter(s => !s.archived).length} spools</b><div class="dim">No NFC reader on this printer</div></div></div>`}${spNextBox()}${btns}`;
   if (!spBig()) return side;
   return (
-    `<div class="sp-two"><div class="col" style="flex:0 0 440px">${side}</div><div class="col"><small class="dim">Recently used</small>` +
+    `<div class="sp-two"><div class="col" style="flex:0 0 440px">${side}</div><div class="col">${spLanesBox()}<small class="dim">Recently used</small>` +
     `<div class="scroll sp-grid">${spList('all').slice(0, 12).map(spTile).join('')}</div></div></div>`
   );
 }
@@ -794,9 +825,10 @@ function spBrowseView() {
   const list = spList(SP.where);
   return (
     `${SP.linking ? `<div class="sp-banner w"><span>Which spool is tag ${esc(spTagShort(SP.tag && SP.tag.uid))} on?</span></div>` : ''}` +
+    `${SP.lane ? `<div class="sp-banner w"><span>Which spool is in ${esc(laneName(lanes().find(x => x.id == SP.lane) || { id: SP.lane, n: SP.lane }).toLowerCase())}?${SP.reader && SP.reader.connected ? ' Pick it, or hold it to the reader.' : ''}</span></div>` : ''}` +
     `<div class="sp-bar">${chip('where', 'all', 'All')}${spAfc() ? chip('where', 'printer', 'In AFC') : ''}${chip('where', 'storage', 'Not loaded')}` +
     `${chip('where', 'notag', 'No tag')}${chip('where', 'empty', 'Used up')}${mats.length > 1 ? `<i></i>${chip('mat', '', 'Any')}${mats.map(m => chip('mat', m, esc(m))).join('')}` : ''}</div>` +
-    `<div class="scroll sp-grid">${SP.linking ? '' : `<button class="sp-tile new" data-sp="define">${icon('plus')}<b>New spool</b></button>`}` +
+    `<div class="scroll sp-grid">${SP.linking || SP.lane ? '' : `<button class="sp-tile new" data-sp="define">${icon('plus')}<b>New spool</b></button>`}` +
     `${list.map(spTile).join('') || '<div class="dim" style="padding:16px">No spools here</div>'}</div>`
   );
 }
@@ -1001,8 +1033,16 @@ function spoolsTap(d) {
     },
     open: () => {
       if (SP.linking) return spLink(+v, SP.tag.uid, spFmt(SP.tag));
+      if (SP.lane) return spPickedFor(SP.lane, +v);
       SP.sel = +v;
       spGo('spool');
+    },
+    fill: () => {
+      SP.tag = null;
+      SP.linking = false;
+      Object.assign(SP, { where: 'storage', mat: '' });
+      spGo('browse');
+      SP.lane = v;
     },
     more: spGrow,
     queue: () => spQueue(+v),

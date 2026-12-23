@@ -177,6 +177,7 @@ It opens full screen, by itself. Closing it, or tapping another card's button, b
 
 The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) through Moonraker, so it needs a `[spoolman]` section in moonraker.conf and nothing else. Spoolman 0.27 or newer also links NFC tags to spools.
 
+- **Your lanes** (with AFC), at the top: each lane and its spool. A lane with filament but **No spool set** stands out, because what it prints isn't counted on any spool. Tap it and pick the spool, or hold the spool to the reader. AFC forgets a lane's spool when you eject it, unless `remember_spool` is on in AFC.
 - **All spools:** filter by what is in AFC, not loaded, without a tag, used up, or by material. Tap one to open it.
 - **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool) and **Used up**.
 - **New spool:** pick the filament or make one (brand, material, colour), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
@@ -212,6 +213,7 @@ AFC doesn't report its next spool, so the card follows what AFC answers each tim
 | AFC load, unload, eject | Locked | Allowed |
 | Macros | Locked, except the ones you allow | Allowed, except homing, leveling and similar |
 | Temperatures | Allowed. Turning one far down asks first | Allowed |
+| AFC: which lane takes over when one runs out | Allowed | Allowed |
 | Spools: telling AFC which spool is in a lane | Locked | Locked |
 | Spools: the next spool to load, adding and weighing spools | Allowed | Allowed |
 | Tune, lights, pause | Allowed | Allowed |

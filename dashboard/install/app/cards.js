@@ -55,6 +55,8 @@ const ICONS = {
   ok: '<path d="M4 12l5 5L20 6"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  infinity:
+    '<path d="M12 12c-2-2.700-3.500-4-5.500-4a4 4 0 0 0 0 8c2 0 3.500-1.300 5.500-4s3.500-4 5.500-4a4 4 0 0 1 0 8c-2 0-3.500-1.300-5.500-4z"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 // title, normal width, smallest width, smallest width when expanded
@@ -320,7 +322,64 @@ function afcButtons(c, any) {
   return (
     b('load', 'Load ' + nm, c, 'Loading lane ' + nm, c.tool_loaded || !c.load) +
     b('unload', 'Unload', any || c, 'Unloading the toolhead', !any) +
-    b('eject', 'Eject ' + nm, c, 'Ejecting lane ' + nm, c.tool_loaded || !(c.prep || c.load))
+    b('eject', 'Eject ' + nm, c, 'Ejecting lane ' + nm, c.tool_loaded || !(c.prep || c.load)) +
+    runoutButton(c)
+  );
+}
+// What happens when this lane runs out: AFC goes on with another lane (its "infinite spool"), or pauses the print.
+// Only a setting, so it can be changed while printing, but not in the middle of a filament change.
+function runoutButton(c) {
+  if (lanes().length < 2) return '';
+  const nx = nextLane(c),
+    tell = `Infinite spool: when ${laneName(c).replace(/^Lane/, 'lane')} runs out, ${nx ? nx.name : 'pause'}`;
+  return (
+    `<button class="ro ${nx ? (nx.why ? 'low' : '') : 'none'}" aria-label="${esc(tell)}" data-runout="${esc(c.id)}" ${!live || klippy != 'ready' || afcMoving() ? 'disabled' : ''}>` +
+    `${icon('infinity')}${nx ? `<span>${esc(laneName(nx.n))}</span>` : ''}</button>`
+  );
+}
+function runoutPop(id) {
+  const c = lanes().find(l => l.id == id);
+  if (!c) return;
+  const now = nextLane(c),
+    name = laneName(c).replace(/^Lane/, 'lane'),
+    one = (v, art, top, sub, low) =>
+      `<button data-v="${esc(v)}" class="${v == (now ? now.n.id : 'NONE') ? 'on' : ''}">${art}<span><b>${esc(top)}</b>` +
+      `<small class="${low ? 'low' : ''}">${esc(sub)}</small></span></button>`;
+  const others = lanes()
+    .filter(l => l.id != id)
+    .map(l => {
+      const k = laneInfo(l),
+        why = nextLane({ ...c, runout_lane: l.id }).why;
+      return one(
+        l.id,
+        `<div class="spool ${k.kind}" style="--c:${k.col}">${k.has ? `<i style="height:${k.pc}%"></i>` : ''}</div>`,
+        laneName(l),
+        [
+          k.has && l.material,
+          k.has && k.known && k.grams,
+          why && why[0].toUpperCase() + why.slice(1),
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Ready',
+        why
+      );
+    });
+  pop(
+    760,
+    `<div class="col ro-pop"><div class="r"><b>${icon('infinity')}Infinite spool<small>When ${esc(name)} runs out</small></b>${DONE}</div>` +
+      `<div class="scroll ro-list">${one('NONE', '', 'Pause the print', 'And wait for you')}${others.join('')}</div></div>`,
+    d => {
+      if (!d.v) return;
+      shut();
+      const to = lanes().find(l => l.id == d.v);
+      send(
+        `SET_RUNOUT LANE=${id} RUNOUT=${d.v}`,
+        '',
+        to
+          ? `When ${name} runs out: ${laneName(to).replace(/^Lane/, 'lane')}`
+          : `When ${name} runs out: pause`
+      );
+    }
   );
 }
 function progress() {

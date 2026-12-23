@@ -575,6 +575,8 @@ window.DEMO = (() => {
         });
         emit('notify_gcode_response', say);
       }
+      if ((x = g.match(/^SET_RUNOUT LANE=(\S+) RUNOUT=(\S+)/)))
+        push({ ['AFC_stepper ' + x[1]]: { runout_lane: x[2] == 'NONE' ? null : x[2] } });
       if ((x = g.match(/^SET_SPOOL_ID LANE=(\S+) SPOOL_ID=(\d+)/))) {
         const s = SPOOLS.find(y => y.id == x[2]);
         push({

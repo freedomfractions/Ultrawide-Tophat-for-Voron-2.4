@@ -1566,6 +1566,7 @@ document.addEventListener('click', ev => {
       call('printer.print.cancel', {}, 'Cancelling')
     );
   if (d.g) return send(d.g, d.kind, d.l);
+  if (d.runout) return runoutPop(d.runout);
   if (d.con != null) return conOpen(d.con);
   if (d.setup) return setup();
   if (d.save) return saveLayout();

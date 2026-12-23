@@ -364,6 +364,37 @@ try {
         ok('warns when the next lane is empty', (await nx()).endsWith('then lane 3!'), await nx());
         await ev(`printer.push({'AFC_stepper lane3':{prep:true,load:true}})`);
         await sleep(300);
+        // and changing it from the card, also while printing
+        const was = await ev(`klipperStatus['AFC_stepper lane4'].runout_lane`),
+          next4 = () => ev(`klipperStatus['AFC_stepper lane4'].runout_lane`);
+        await ev(`pick='lane4';paint()`);
+        await sleep(300);
+        ok(
+          'runout: the button names the lane that takes over',
+          (await ev(`document.querySelector('[data-runout=lane4]').textContent`)) == 'Lane 3' &&
+            (await ev(`!!document.querySelector('[data-runout=lane4] svg')`))
+        );
+        await tap('[data-runout=lane4]');
+        await look('runout-pick');
+        ok(
+          'runout: warns about another colour',
+          /Other colour/.test(await ev(`$('#pop').textContent`))
+        );
+        await tap('#pop [data-v=lane1]');
+        await sleep(400);
+        ok('runout: another lane', (await next4()) == 'lane1', String(await next4()));
+        await tap('[data-runout=lane4]');
+        await tap('#pop [data-v=NONE]');
+        await sleep(400);
+        ok(
+          'runout: or pause',
+          (await next4()) === null &&
+            (await ev(`document.querySelector('[data-runout=lane4]').textContent`)) == '' &&
+            /pause$/.test(await ev(`document.querySelector('[data-runout=lane4]').ariaLabel`))
+        );
+        await look('runout-none');
+        await ev(`printer.push({'AFC_stepper lane4':{runout_lane:'${was}'}})`);
+        await sleep(300);
       }
       // lanes and tools are two things: swapped (as AFC does after a runout), shared, none, and the older text form
       {
@@ -2055,6 +2086,48 @@ try {
         /already has a tag/.test(await ev(`$('#pop').textContent`))
       );
       await tap('#pop [data-i="0"]');
+      // the lanes on the first page: one with filament but no spool stands out, and asks which spool it is
+      const bare = `printer.push({'AFC_stepper lane2':{load:true,prep:true,spool_id:null,material:'',weight:950}});SP.view='home';paint()`,
+        inTwo = () => ev(`klipperStatus['AFC_stepper lane2'].spool_id`);
+      await ev(`open=['spools'];expanded.add('spools');${bare}`);
+      await sleep(400);
+      ok(
+        'spools: the first page lists every lane',
+        (await ev(`card('spools').querySelectorAll('.sp-in button').length`)) == 4
+      );
+      ok(
+        'spools: a lane without a spool says so',
+        /Lane 2\s*No spool set/.test(await ev(`card('spools').textContent`))
+      );
+      await look('spools-lanes');
+      await tap('#scr [data-sp="fill"][data-v="lane2"]');
+      await sleep(300);
+      ok(
+        'spools: and asks which one it is',
+        /Which spool is in lane 2\?/.test(await ev(`card('spools').textContent`))
+      );
+      await tap('#scr [data-sp="open"][data-v="9"]');
+      await sleep(400);
+      ok(
+        'spools: picking one tells AFC',
+        /SET_SPOOL_ID LANE=lane2 SPOOL_ID=9$/m.test(await log()) && (await inTwo()) == 9
+      );
+      await ev(bare);
+      await tap('#scr [data-sp="fill"][data-v="lane2"]');
+      await ev(`printer.tap('04AAAA00000004')`);
+      await sleep(400);
+      ok('spools: or hold it to the reader', (await inTwo()) == 4, String(await inTwo()));
+      await ev(bare);
+      await tap('#scr [data-sp="fill"][data-v="lane2"]');
+      await ev(`printer.tap('04D2D2E1F0A9C1')`);
+      await sleep(400);
+      ok('spools: not one that is in another lane', (await inTwo()) === null);
+      await ev(`printer.scene('printing');${bare}`);
+      await sleep(400);
+      ok(
+        'spools: and not while printing',
+        await ev(`card('spools').querySelector('[data-sp=fill][data-v=lane2]').disabled`)
+      );
       await ev(`printer.scene('printing');SP.sel=2;SP.view='spool';expanded.add('spools');paint()`);
       await sleep(400);
       ok(
