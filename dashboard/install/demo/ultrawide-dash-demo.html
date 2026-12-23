@@ -2428,7 +2428,7 @@ svg {
 .sp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  grid-auto-rows: 74px;
+  grid-auto-rows: 79px; /* a name on two lines, the details and the marks, two rows to a page */
   gap: 6px;
   align-content: start;
 }
@@ -2444,8 +2444,8 @@ svg {
   min-height: 56px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
+  gap: 6px;
+  padding: 4px 6px;
   text-align: left;
 }
 .sp-in .sp-art {
@@ -2460,6 +2460,13 @@ svg {
   display: block;
   font-size: 15px;
   line-height: 1.2;
+  white-space: nowrap;
+}
+.sp-in em {
+  font-style: normal;
+  font-weight: normal;
+  font-size: 13px;
+  color: var(--dim);
 }
 .sp-in small {
   display: block;
@@ -2480,7 +2487,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px 6px 8px;
+  padding: 3px 10px 3px 8px;
   text-align: left;
   min-height: 0;
 }
@@ -2493,7 +2500,11 @@ svg {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+}
+.sp-tile .sp-pill {
+  padding: 1px 8px;
+  line-height: 1.15;
 }
 .sp-tile b {
   font-size: 15px;
@@ -2505,6 +2516,7 @@ svg {
 }
 .sp-tile small {
   font-size: 13px;
+  line-height: 1.15;
   color: var(--dim);
 }
 .sp-tile.new {
@@ -4457,21 +4469,34 @@ function laneInfo(x, moving) {
     cls: `${x.tool_loaded ? 'cur' : ''} ${work ? 'work' : ''} ${pick == x.id ? 'pick' : ''}`,
   };
 }
+// How different two colours look (CIE76): below 23 or so they could be two makes of the same colour. Plain RGB
+// distance calls red and orange alike.
+function colorDiff(a, b) {
+  const lab = h => {
+    const [r, g, l] = [1, 3, 5].map(i => {
+      const v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116),
+      x = f((0.4124 * r + 0.3576 * g + 0.1805 * l) / 0.9505),
+      y = f(0.2126 * r + 0.7152 * g + 0.0722 * l),
+      z = f((0.0193 * r + 0.1192 * g + 0.9505 * l) / 1.089);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const p = lab(a),
+    q = lab(b);
+  return Math.hypot(...p.map((v, i) => v - q[i]));
+}
 // The lane AFC goes on with when this one runs out, and why that might not be what you want.
 function nextLane(x) {
   const n = x.runout_lane && lanes().find(l => l.id == x.runout_lane);
   if (!n || n.id == x.id) return null;
-  const rgb = l =>
-      /^#[0-9a-f]{6}$/i.test(l.color || '') && l.spool_id
-        ? [1, 3, 5].map(i => parseInt(l.color.slice(i, i + 2), 16))
-        : null,
-    a = rgb(x),
-    b = rgb(n);
+  const known = l => l.spool_id && /^#[0-9a-f]{6}$/i.test(l.color || '');
   const why = !(n.prep && n.load)
     ? 'empty'
     : x.material && n.material && x.material != n.material
       ? 'other material'
-      : a && b && Math.hypot(...a.map((v, i) => v - b[i])) > 90
+      : known(x) && known(n) && colorDiff(x.color, n.color) > 23
         ? 'other colour'
         : '';
   return { n, name: laneName(n).replace(/^Lane/, 'lane'), why };
@@ -6637,6 +6662,12 @@ const spName = s => {
   const n = (f.name || f.material || 'Spool').replace(/\s*\(1\.75\s*mm\)/i, '');
   return v && !n.toLowerCase().startsWith(v.toLowerCase()) ? `${v} ${n}` : n;
 };
+// Without the maker, for a narrow place: the colour is what tells two spools apart.
+const spShort = s => {
+  const v = spVen(spFil(s)).name || '',
+    n = spName(s);
+  return v && n.toLowerCase().startsWith(v.toLowerCase() + ' ') ? n.slice(v.length + 1) : n;
+};
 const spHex = s => {
   const h = spFil(s).color_hex || (spFil(s).multi_color_hexes || '').split(',')[0] || '';
   return /^[0-9a-f]{6}$/i.test(h) ? '#' + h : '#7d8a93';
@@ -7188,11 +7219,11 @@ function spLanesBox() {
       const has = x.load || x.prep,
         s = x.spool_id && spById(x.spool_id),
         on = x.spool_id
-          ? [s ? spArt(s) : '', `#${x.spool_id} ${s ? esc(spName(s)) : ''}`, 'open', x.spool_id]
+          ? [s ? spArt(s) : '', s ? esc(spShort(s)) : 'Not in Spoolman', 'open', x.spool_id]
           : ['', has ? 'No spool set' : 'Empty', 'fill', x.id];
       return (
         `<button data-sp="${on[2]}" data-v="${esc(on[3])}" class="${has && !x.spool_id ? 'w' : ''}" ${!x.spool_id && (!has || lock) ? 'disabled' : ''}>` +
-        `${on[0] || '<div class="spool sp-art none"></div>'}<span><b>${esc(laneName(x))}</b><small>${on[1]}</small></span></button>`
+        `${on[0] || '<div class="spool sp-art none"></div>'}<span><b>${esc(laneName(x))}${x.spool_id ? ` <em>#${x.spool_id}</em>` : ''}</b><small>${on[1]}</small></span></button>`
       );
     })
     .join('')}</div>`;

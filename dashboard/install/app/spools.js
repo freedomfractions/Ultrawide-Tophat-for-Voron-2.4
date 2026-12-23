@@ -133,6 +133,12 @@ const spName = s => {
   const n = (f.name || f.material || 'Spool').replace(/\s*\(1\.75\s*mm\)/i, '');
   return v && !n.toLowerCase().startsWith(v.toLowerCase()) ? `${v} ${n}` : n;
 };
+// Without the maker, for a narrow place: the colour is what tells two spools apart.
+const spShort = s => {
+  const v = spVen(spFil(s)).name || '',
+    n = spName(s);
+  return v && n.toLowerCase().startsWith(v.toLowerCase() + ' ') ? n.slice(v.length + 1) : n;
+};
 const spHex = s => {
   const h = spFil(s).color_hex || (spFil(s).multi_color_hexes || '').split(',')[0] || '';
   return /^[0-9a-f]{6}$/i.test(h) ? '#' + h : '#7d8a93';
@@ -684,11 +690,11 @@ function spLanesBox() {
       const has = x.load || x.prep,
         s = x.spool_id && spById(x.spool_id),
         on = x.spool_id
-          ? [s ? spArt(s) : '', `#${x.spool_id} ${s ? esc(spName(s)) : ''}`, 'open', x.spool_id]
+          ? [s ? spArt(s) : '', s ? esc(spShort(s)) : 'Not in Spoolman', 'open', x.spool_id]
           : ['', has ? 'No spool set' : 'Empty', 'fill', x.id];
       return (
         `<button data-sp="${on[2]}" data-v="${esc(on[3])}" class="${has && !x.spool_id ? 'w' : ''}" ${!x.spool_id && (!has || lock) ? 'disabled' : ''}>` +
-        `${on[0] || '<div class="spool sp-art none"></div>'}<span><b>${esc(laneName(x))}</b><small>${on[1]}</small></span></button>`
+        `${on[0] || '<div class="spool sp-art none"></div>'}<span><b>${esc(laneName(x))}${x.spool_id ? ` <em>#${x.spool_id}</em>` : ''}</b><small>${on[1]}</small></span></button>`
       );
     })
     .join('')}</div>`;

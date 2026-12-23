@@ -271,21 +271,34 @@ function laneInfo(x, moving) {
     cls: `${x.tool_loaded ? 'cur' : ''} ${work ? 'work' : ''} ${pick == x.id ? 'pick' : ''}`,
   };
 }
+// How different two colours look (CIE76): below 23 or so they could be two makes of the same colour. Plain RGB
+// distance calls red and orange alike.
+function colorDiff(a, b) {
+  const lab = h => {
+    const [r, g, l] = [1, 3, 5].map(i => {
+      const v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    const f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116),
+      x = f((0.4124 * r + 0.3576 * g + 0.1805 * l) / 0.9505),
+      y = f(0.2126 * r + 0.7152 * g + 0.0722 * l),
+      z = f((0.0193 * r + 0.1192 * g + 0.9505 * l) / 1.089);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const p = lab(a),
+    q = lab(b);
+  return Math.hypot(...p.map((v, i) => v - q[i]));
+}
 // The lane AFC goes on with when this one runs out, and why that might not be what you want.
 function nextLane(x) {
   const n = x.runout_lane && lanes().find(l => l.id == x.runout_lane);
   if (!n || n.id == x.id) return null;
-  const rgb = l =>
-      /^#[0-9a-f]{6}$/i.test(l.color || '') && l.spool_id
-        ? [1, 3, 5].map(i => parseInt(l.color.slice(i, i + 2), 16))
-        : null,
-    a = rgb(x),
-    b = rgb(n);
+  const known = l => l.spool_id && /^#[0-9a-f]{6}$/i.test(l.color || '');
   const why = !(n.prep && n.load)
     ? 'empty'
     : x.material && n.material && x.material != n.material
       ? 'other material'
-      : a && b && Math.hypot(...a.map((v, i) => v - b[i])) > 90
+      : known(x) && known(n) && colorDiff(x.color, n.color) > 23
         ? 'other colour'
         : '';
   return { n, name: laneName(n).replace(/^Lane/, 'lane'), why };

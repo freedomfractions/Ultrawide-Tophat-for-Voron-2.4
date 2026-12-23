@@ -370,6 +370,12 @@ try {
         await ev(`pick='lane4';paint()`);
         await sleep(300);
         ok(
+          'runout: tells red from orange, and takes two reds for one',
+          await ev(
+            `colorDiff('#E42424','#F07A1E')>23 && colorDiff('#E42424','#FF0000')<23 && colorDiff('#000000','#1A1A1A')<23 && colorDiff('#049DB3','#1F6FEB')>23`
+          )
+        );
+        ok(
           'runout: the button names the lane that takes over',
           (await ev(`document.querySelector('[data-runout=lane4]').textContent`)) == 'Lane 3' &&
             (await ev(`!!document.querySelector('[data-runout=lane4] svg')`))
@@ -2091,6 +2097,26 @@ try {
         inTwo = () => ev(`klipperStatus['AFC_stepper lane2'].spool_id`);
       await ev(`open=['spools'];expanded.add('spools');${bare}`);
       await sleep(400);
+      ok(
+        'spools: a lane shows its spool number and colour, without the maker',
+        /^Lane 1 #\d+/.test(
+          await ev(`card('spools').querySelector('.sp-in button').textContent`)
+        ) && !/Polymaker/.test(await ev(`card('spools').querySelector('.sp-in').textContent`))
+      );
+      ok(
+        'spools: a long name with every mark fits its tile',
+        await ev(`(() => {
+          const s = SP.spools.find(x => spLaneOf(x.id)), was = [s.filament.name, s.tags];
+          s.filament.name = 'PolyLite Galaxy Dark Turquoise Sparkle ABS Pro';
+          s.tags = [{ uid: '04AABBCC' }];
+          draw();
+          const t = card('spools').querySelector('.sp-tile[data-v="' + s.id + '"]'),
+            fits = !!t && t.querySelector('.sp-t').offsetHeight <= t.clientHeight - 4 && t.querySelector('b').offsetHeight > 25;
+          [s.filament.name, s.tags] = was;
+          draw();
+          return fits;
+        })()`)
+      );
       ok(
         'spools: the first page lists every lane',
         (await ev(`card('spools').querySelectorAll('.sp-in button').length`)) == 4
