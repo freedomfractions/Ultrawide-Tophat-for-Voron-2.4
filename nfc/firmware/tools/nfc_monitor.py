@@ -10,7 +10,8 @@ the prompt:
     text <text>      write one text record (language "en")
     cancel           stop waiting for a tag to write
 
-Needs pyserial (pip install pyserial). Usage: python nfc_monitor.py /dev/ttyACM0   (or COM5 on Windows)
+Needs pyserial (pip install pyserial). Usage: python nfc_monitor.py <port>
+Port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_... or COM5. On a printer's Pi, /dev/ttyACM0 can be the mainboard.
 """
 
 import json

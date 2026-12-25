@@ -15,11 +15,17 @@ The firmware does not decide what a tag means. It sends the tag's NDEF message a
 3. Set the flash address to `0x0`, choose the file and press **Program**.
 4. Unplug the XIAO and plug it back in.
 
-Or with esptool (`pip install esptool`):
+Or from the printer's Pi, over the reader's own USB cable, while nothing is printing. Updating a reader this way needs no button, so it can stay in the wall:
 
 ```bash
-esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 tophat-nfc-firmware-0.1.0.bin      # COM5 or similar on Windows
+sudo systemctl stop tophat-nfc      # only if the reader's service is already installed
+python3 -m venv ~/esptool && ~/esptool/bin/pip install esptool
+curl -LO https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/download/v1.1.0/tophat-nfc-firmware-0.1.0.bin
+~/esptool/bin/python -m esptool --chip esp32s3 --port /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_* write_flash 0x0 tophat-nfc-firmware-0.1.0.bin
+sudo systemctl start tophat-nfc
 ```
+
+**On the Pi, don't use `/dev/ttyACM0`.** It can be the printer's mainboard. The `/dev/serial/by-id/` path is always the XIAO.
 
 ## Build it yourself
 
@@ -28,7 +34,7 @@ You need ESP-IDF 5.0.4 or newer. The [pn5180 driver](https://components.espressi
 ```bash
 cd nfc/firmware
 idf.py build
-idf.py -p /dev/ttyACM0 flash      # COM5 or similar on Windows
+idf.py -p /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_* flash      # COM5 or similar on Windows
 ```
 
 The XIAO flashes over the same USB cable it uses to talk to the Pi. If it doesn't show up, hold BOOT while plugging it in.
@@ -38,7 +44,7 @@ The XIAO flashes over the same USB cable it uses to talk to the Pi. If it doesn'
 `tools/nfc_monitor.py` shows what the reader sends and lets you type commands (needs `pip install pyserial`):
 
 ```bash
-python tools/nfc_monitor.py /dev/ttyACM0
+python tools/nfc_monitor.py /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_*      # COM5 or similar on Windows
 ```
 
 Hold a tag against the reader and it prints the tag and its records. `uri <text>` or `text <text>` writes the next tag held against it.
