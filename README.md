@@ -26,7 +26,7 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 | Item | 350 | 300 |
 |---|---|---|
-| Printed parts ([Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24)) | 28 | 26 |
+| Printed parts ([Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24)) | 28 | 28 |
 
 ### Display and cables
 
@@ -42,8 +42,8 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 | Item | Qty | Used for |
 |---|---|---|
-| M3 heat-set insert (Voron standard, M3x5x4) | 28 (300: 20) | 9 joints, 8 glass clips, 3 hood, and 8 for the 350's wall covers |
-| M3 x 8 socket head cap screw | 53 (300: 45) | One per insert, and 25 into the T-nuts |
+| M3 heat-set insert (Voron standard, M3x5x4) | 28 | 9 joints, 8 glass clips, 3 hood, 8 wall covers |
+| M3 x 8 socket head cap screw | 53 | 28 into the inserts, 25 into the T-nuts |
 | M3 hammer-head T-nut (2020) | 25 | Holds the ring to the inside slot of the top extrusions |
 | M2.5 x 6 socket head cap screw | 4 | Display board to Screen Frame |
 | M2 x 10 countersunk self-tapping screw | 8 | Bezel to Screen Frame (head 4.2 mm or smaller) |
@@ -57,9 +57,9 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 | Foam ring, 6 mm | 1 | 1 | Under the top panel |
 | PC4-M10 push fitting | 1 | 1 | Bowden pass-through |
 
-### Optional: NFC spool reader (350 only)
+### Optional: NFC spool reader
 
-Hold a spool against the right wall, and the dashboard opens it from Spoolman and queues it for the next lane you load. The 350's side walls have a recess for it, closed with a blank cover until you want the reader. The parts, wiring and steps are in [nfc/README.md](nfc/README.md).
+Hold a spool against the right wall, and the dashboard opens it from Spoolman and queues it for the next lane you load. The side walls have a recess for it, closed with a blank cover until you want the reader. The parts, wiring and steps are in [nfc/README.md](nfc/README.md).
 
 | Item | Qty | Notes |
 |---|---|---|
@@ -95,7 +95,7 @@ See [dashboard/README.md](dashboard/README.md) for what it needs and how to set 
 - A removable bulkhead in the back wall takes a PC4-M10 fitting for a Bowden tube.
 - Parts join with tabs and M3 heat-set inserts. The mitered corners lock with bowtie keys, and the ring screws into the inside slot of the top extrusions. It never goes below the outside of the extrusions, so your panel clips stay.
 - Eight slide-in clips hold the top panel.
-- Optional [NFC spool reader](nfc/README.md) in the right wall (350 only).
+- Optional [NFC spool reader](nfc/README.md) in the right wall.
 
 ## What's in this repo
 

@@ -63,7 +63,6 @@ if __name__ == "__main__":
     allp = list(shared)
     for size in ("350", "300"):
         own = sorted(glob.glob(os.path.join(src, size, "*.stl"))); allp += own
-        both = [p for p in shared if size == "350" or "_NFC_" not in p]  # the NFC reader is for the 350 only
-        gallery(both + own, os.path.join(out, f"kit_{size}.png"))
+        gallery(shared + own, os.path.join(out, f"kit_{size}.png"))
     for p in allp:
         render_one(p, os.path.join(out, "parts", os.path.basename(p)[:-4] + ".png"))
