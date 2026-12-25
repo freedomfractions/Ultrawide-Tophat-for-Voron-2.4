@@ -81,6 +81,7 @@ A `tag` event:
 }
 ```
 
+- `ndef_status` is `read_failed` when the tag moved before its contents could be read. The reader keeps trying while the tag stays, and a second `tag` event follows once it worked, unless the first one already had the spool.
 - `content` is what the tag says about itself, or `null`.
 - `spoolman` is Spoolman's answer: the linked spool or filament, and `decoded` for tags Spoolman can read (OpenPrintTag). It is `{"error": "..."}` when Spoolman can't be reached, and `null` with `spoolman: no`.
 - A tag Spoolman doesn't know yet can be linked with Spoolman's `POST /v1/spool/<id>/tag` (through `server.spoolman.proxy`), then `rescan` to see the match.

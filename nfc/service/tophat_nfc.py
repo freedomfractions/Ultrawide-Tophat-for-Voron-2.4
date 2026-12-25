@@ -25,7 +25,7 @@ import time
 
 import tags
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 AGENT = "tophat-nfc"
 ETX = b"\x03"
 LOG = logging.getLogger(AGENT)
@@ -451,6 +451,7 @@ class Service:
         self.reader = Reader(settings, self.on_reader_message, self.on_reader_state, opener, ports)
         self.moonraker = Moonraker(settings, handlers, self.on_moonraker, connector)
         self.present = {}  # uid -> the last "tag" event sent for it
+        self.lookups = {}  # uid -> the task looking it up, or that did
         self.fault_told = -600.0  # when "reader_fault" was last passed on
         self.writes = {}  # write id -> future of its "written" message
 
@@ -466,6 +467,7 @@ class Service:
             for uid in list(self.present):
                 self.moonraker.event("gone", {"uid": uid})
             self.present.clear()
+            self.lookups.clear()
             for fut in self.writes.values():
                 if not fut.done():
                     fut.set_result({"ok": False, "error": "reader_unplugged"})
@@ -476,10 +478,14 @@ class Service:
     def on_reader_message(self, msg):
         ev = msg.get("event")
         if ev == "tag":
-            self.present[msg.get("uid")] = None  # being looked up
-            asyncio.ensure_future(self.on_tag(msg))
+            uid = msg.get("uid")
+            before = self.lookups.get(uid) if msg.get("again") else None
+            if before is None:
+                self.present[uid] = None  # being looked up
+            self.lookups[uid] = asyncio.ensure_future(self.on_tag(msg, before))
         elif ev == "gone":
             self.present.pop(msg.get("uid"), None)
+            self.lookups.pop(msg.get("uid"), None)
             self.moonraker.event("gone", {"uid": msg.get("uid")})
         elif ev == "several":
             self.moonraker.event("several", {"count": msg.get("count")})
@@ -500,8 +506,11 @@ class Service:
             LOG.warning("reader: %s %s", msg.get("error"), msg.get("detail", ""))
             self.moonraker.event("reader_error", {"error": msg.get("error"), "detail": msg.get("detail")})
 
-    async def on_tag(self, msg):
+    async def on_tag(self, msg, before=None):
+        """`before`: this tag was reported without its contents, and that task told the clients. Here they are."""
         uid = msg.get("uid")
+        if before is not None:
+            await asyncio.wait([before])
         out = {"uid": uid, "tech": msg.get("tech"), "type": msg.get("type"),
                "ndef_status": msg.get("ndef_status"), "records": [], "content": None, "spoolman": None,
                "time": time.time()}
@@ -519,7 +528,9 @@ class Service:
             out["spoolman"] = await self.spoolman_scan(msg, records)
         if uid not in self.present:
             return  # taken away while Spoolman answered; "gone" has been sent already
-        self.present[uid] = out
+        first, self.present[uid] = self.present[uid], out
+        if before is not None and ((first or {}).get("spoolman") or {}).get("matched_spool_id"):
+            return  # the UID alone named the spool: don't open it, or run the G-code, a second time
         self.moonraker.event("tag", out)
         await self.run_gcode(out)
 

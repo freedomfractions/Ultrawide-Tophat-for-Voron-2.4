@@ -2080,6 +2080,44 @@ try {
         'spools: a new tag offers a new spool',
         /New tag/.test(await ev(`card('spools').textContent`))
       );
+      // a tag that moved too soon isn't called blank, and fills in when the reader gets the rest
+      const tagText = async (o, sp) => {
+        await ev(
+          `spTag({uid:'04BEEF00C0FFEE',tech:'nfc-a',type:'ntag215',records:[],content:null,spoolman:{matched_spool_id:null},...${JSON.stringify(o)}});draw()`
+        );
+        await sleep(200);
+        return ev(`card('spools').textContent`);
+      };
+      const unread = await tagText({ ndef_status: 'read_failed' });
+      await shot('spools-unread-tag');
+      ok(
+        'spools: a tag that could not be read is not called blank',
+        /Moved too soon to read/.test(unread) && !/Blank|New tag/.test(unread),
+        unread.slice(0, 200)
+      );
+      ok(
+        'spools: its contents show once the reader has them',
+        /Holds an old link to spool #6/.test(
+          await tagText({
+            ndef_status: 'ok',
+            records: [{ kind: 'uri' }],
+            content: { format: 'spool_id_link', spool_id: 6 },
+          })
+        )
+      );
+      ok(
+        'spools: a tag with something else on it is not called blank',
+        /not for spools/.test(
+          await tagText({
+            ndef_status: 'ok',
+            records: [{ kind: 'uri', value: 'https://example.com' }],
+          })
+        )
+      );
+      ok(
+        'spools: an empty tag is',
+        /Blank, and not in Spoolman/.test(await tagText({ ndef_status: 'no_ndef' }))
+      );
       await tap(`#scr [data-sp="define"]`);
       await tap(`#scr [data-sp="fil"][data-v="5"]`);
       await tap(`#scr [data-sp="amt"][data-v="500"]`);

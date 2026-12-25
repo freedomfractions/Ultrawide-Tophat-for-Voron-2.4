@@ -240,6 +240,7 @@ typedef struct {
     pn5180_uid_t uid;
     bool v; // ISO 15693
     int missing;
+    bool unread; // its contents could not be read yet; every pass tries again
 } present_t;
 
 static present_t present[MAX_PRESENT];
@@ -264,22 +265,31 @@ static void remember(const pn5180_uid_t *u, bool v) {
     }
 }
 
-static void report_tag(pn5180_proto_t *p, pn5180_uid_t *u, bool v) {
+// Reads a tag and reports it. A tag at the edge of the field often gives its UID but not its contents.
+// It is reported at once all the same, as the UID can be enough to know the spool. `again` is a later try
+// at the contents of such a tag, and says something only when they could be read.
+static void report_tag(pn5180_proto_t *p, pn5180_uid_t *u, bool v, bool again) {
     cJSON *o = event("tag");
     add_hex(o, "uid", u->uid, u->uid_length);
     cJSON_AddStringToObject(o, "tech", v ? "nfc-v" : "nfc-a");
-    if (!tag_ready(p, u)) {
-        cJSON_AddStringToObject(o, "type", "unknown");
-        cJSON_AddStringToObject(o, "ndef_status", "read_failed");
-        cJSON_AddNullToObject(o, "ndef");
-        send_json(o);
-        return;
-    }
-    cJSON_AddStringToObject(o, "type", type_name(u->subtype));
-    cJSON_AddNumberToObject(o, "size", u->blocks_count * u->block_size);
-    cJSON_AddNumberToObject(o, "agc", u->agc);
     pn5180_ndef_message_parsed_t *msg = NULL;
-    pn5180_ndef_result_t r = pn5180_ndef_read_card_auto(p, u, &msg);
+    pn5180_ndef_result_t r = PN5180_NDEF_ERR_READ_FAILED;
+    if (tag_ready(p, u)) {
+        cJSON_AddStringToObject(o, "type", type_name(u->subtype));
+        cJSON_AddNumberToObject(o, "size", u->blocks_count * u->block_size);
+        cJSON_AddNumberToObject(o, "agc", u->agc);
+        r = pn5180_ndef_read_card_auto(p, u, &msg);
+        p->halt(p);
+    } else {
+        cJSON_AddStringToObject(o, "type", "unknown");
+    }
+    present_t *known = find_present(u);
+    if (known) {
+        known->unread = r == PN5180_NDEF_ERR_READ_FAILED;
+    }
+    if (again) {
+        cJSON_AddBoolToObject(o, "again", true);
+    }
     cJSON_AddStringToObject(o, "ndef_status", ndef_name(r));
     if (r == PN5180_NDEF_OK && msg != NULL) {
         add_hex(o, "ndef", msg->raw_data, msg->raw_data_len);
@@ -289,7 +299,10 @@ static void report_tag(pn5180_proto_t *p, pn5180_uid_t *u, bool v) {
     if (msg != NULL) {
         pn5180_ndef_free_parsed_message(msg);
     }
-    p->halt(p);
+    if (again && r == PN5180_NDEF_ERR_READ_FAILED) {
+        cJSON_Delete(o);
+        return;
+    }
     send_json(o);
     led_flash(120);
 }
@@ -432,7 +445,7 @@ static void try_write(pn5180_uid_t *u, bool v) {
     end_write(true, NULL, u);
     led_flash(400);
     remember(u, v);
-    report_tag(p, u, v); // what is on the tag now, read back from it
+    report_tag(p, u, v, false); // what is on the tag now, read back from it
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -509,13 +522,14 @@ static void pass(void) {
         }
     }
 
-    // Tags that arrived.
+    // Tags that arrived, and tags still here whose contents could not be read yet.
     for (int k = 0; k < n; k++) {
-        if (find_present(&seen[k].uid) || present_count >= MAX_PRESENT) {
+        present_t *known = find_present(&seen[k].uid);
+        if (known ? !known->unread : present_count >= MAX_PRESENT) {
             continue;
         }
         remember(&seen[k].uid, seen[k].v);
-        report_tag(seen[k].v ? nfc_v : nfc_a, &seen[k].uid, seen[k].v);
+        report_tag(seen[k].v ? nfc_v : nfc_a, &seen[k].uid, seen[k].v, known != NULL);
     }
 
     if (n != last_count && (n > 1 || last_count > 1)) {

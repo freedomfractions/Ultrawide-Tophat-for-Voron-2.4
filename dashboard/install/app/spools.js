@@ -306,6 +306,8 @@ function spTapUse(id) {
   );
 }
 const spFmt = t => (t.tech == 'nfc-v' ? null : 'ntag');
+// Only its serial number came through. The reader keeps trying while the tag stays, and sends it again once it could read it.
+const spUnread = t => t.ndef_status == 'read_failed';
 
 // ---------- what the card does
 async function spQueue(id, quiet) {
@@ -688,7 +690,7 @@ function spHeader(name) {
   const t =
     {
       spool: 'Spool',
-      newtag: SP.tag && spHolder(SP.tag.uid) ? 'Tag' : 'New tag',
+      newtag: SP.tag && (spHolder(SP.tag.uid) || spUnread(SP.tag)) ? 'Tag' : 'New tag',
       browse: SP.linking ? 'Select its spool' : name,
       define: 'New spool',
       color: 'Change color',
@@ -851,10 +853,14 @@ function spNewTagView() {
             ? `Linked to a filament in Spoolman, not to a spool.`
             : c.format
               ? `Holds ${esc(c.format.replace(/_/g, ' '))} data that Spoolman doesn't recognize.`
-              : 'Blank, and not in Spoolman yet.';
+              : spUnread(t)
+                ? 'Not linked to a spool. Hold it still against the reader to see what is on it.'
+                : t.ndef_status == 'ok' && (t.records || []).length
+                  ? 'Holds something that is not for spools. Not in Spoolman yet.'
+                  : 'Blank, and not in Spoolman yet.';
   const art = old ? spArt(old) : '<div class="spool sp-art none"></div>';
   return (
-    `<div class="sp-one"><div class="sp-big">${art}</div><div class="col"><div class="sp-name">${h ? 'Tag of #' + h.id : 'New tag'}</div>` +
+    `<div class="sp-one"><div class="sp-big">${art}</div><div class="col"><div class="sp-name">${h ? 'Tag of #' + h.id : spUnread(t) ? 'Moved too soon to read' : 'New tag'}</div>` +
     `<div class="sp-meta"><span class="sp-pill tg">${icon('nfc')}${esc(t.uid)}</span><span class="sp-pill">${esc(t.type || t.tech || '')}</span></div>` +
     `<div style="font-size:17px;line-height:1.35">${says}</div>` +
     (spBig()

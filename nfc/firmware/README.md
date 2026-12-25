@@ -67,6 +67,7 @@ USB shows up as a serial port (`/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_
 
 - `tech` is `nfc-a` (ISO 14443A: NTAG, MIFARE) or `nfc-v` (ISO 15693: ICODE SLIX2, OpenPrintTag).
 - `ndef_status` is `ok`, `no_ndef` (a blank or unformatted tag), `unsupported`, `access_denied`, `parse_failed` or `read_failed`.
+- After `read_failed` the reader keeps trying while the tag stays. Once it can read the contents, it sends the `tag` event again, with `"again":true`.
 - `agc` is the signal level: lower means closer.
 
 ### To the reader

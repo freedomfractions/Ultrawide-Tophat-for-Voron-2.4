@@ -42,9 +42,9 @@ class FakeDevice:
     def emit(self, obj):
         self.stream.feed_data((json.dumps(obj) + "\n").encode())
 
-    def tag(self, uid):
+    def tag(self, uid, **more):
         self.emit({"event": "tag", "uid": uid, "tech": "nfc-a", "type": "ntag215", "size": 504,
-                   "agc": 300, "ndef_status": "ok", "ndef": self.tags[uid]})
+                   "agc": 300, "ndef_status": "ok", "ndef": self.tags[uid], **more})
 
     def unplug(self):
         self.stream.feed_eof()
@@ -184,6 +184,39 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         tag = await self.mr.next_event("tag")
         self.assertIn("error", tag["spoolman"])
         self.assertEqual(tag["content"]["spool_id"], 12)
+
+    def scripts(self):
+        return [c["params"]["script"] for c in self.mr.calls if c["method"] == "printer.gcode.script"]
+
+    async def read_in_two_goes(self, spoolman):
+        """A tag whose contents only came through on a later try, while the first is still being looked up."""
+        await self.start(spoolman=spoolman)
+        await self.mr.next_event("tag")  # the one that was there from the start
+        self.service.settings.on_spool_gcode = "SET_NEXT_SPOOL_ID SPOOL_ID={spool_id}"
+        self.device.tags["04AA"] = self.device.tags[UID]
+        self.device.tag("04AA", ndef_status="read_failed", ndef=None)
+        self.device.tag("04AA", again=True)
+        return await self.mr.next_event("tag")
+
+    async def test_contents_read_on_a_later_try(self):
+        first = await self.read_in_two_goes(lambda p: {"response": {"matched_spool_id": None}})
+        second = await self.mr.next_event("tag")
+        self.assertEqual((first["ndef_status"], first["content"]), ("read_failed", None))
+        self.assertEqual((second["ndef_status"], second["content"]["spool_id"]), ("ok", 12))
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.scripts(), ["SET_NEXT_SPOOL_ID SPOOL_ID=12"])
+        self.device.emit({"event": "gone", "uid": "04AA"})
+        await self.mr.next_event("gone")
+        self.assertNotIn("04AA", self.service.lookups)
+
+    async def test_a_spool_known_by_its_uid_is_sent_once(self):
+        first = await self.read_in_two_goes(spoolman_match)
+        self.assertEqual((first["ndef_status"], first["spoolman"]["matched_spool_id"]), ("read_failed", 12))
+        await asyncio.sleep(0.2)
+        self.assertTrue(self.mr.events.empty())
+        self.assertEqual(self.scripts(), ["SET_NEXT_SPOOL_ID SPOOL_ID=12"])
+        now = (await self.mr.request("status", {}))["result"]["tags"][-1]
+        self.assertEqual((now["uid"], now["ndef_status"], now["content"]["spool_id"]), ("04AA", "ok", 12))
 
     async def test_unreadable_contents_still_count_as_a_tag(self):
         await self.start()
