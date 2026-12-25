@@ -114,7 +114,7 @@ The STEP assemblies for both sizes are on [Printables](https://www.printables.co
 
 - **Based on** the official [Voron 2.4 r2](https://github.com/VoronDesign/Voron-2) 250 top-section CAD by Voron Design, stretched to the 350 and 300 sizes.
 - **License:** GPL-3.0, the same as the Voron 2, because this is a derivative. See [LICENSE](LICENSE).
-- **NFC reader:** its parts are STL only for now, not in the STEP files.
+- **NFC reader:** it is not in the STEP assemblies. Its wall, cover and tray have their own STEP files next to them.
 - **Display:** the STEP files leave out the display itself. Waveshare offers its own 3D model of the 11.9" HDMI LCD if you want it for reference.
 - **Unofficial:** a community project, not made or endorsed by Voron Design.
 - **Disclaimer:** the dashboard software was totally vibe-coded with Claude Opus.

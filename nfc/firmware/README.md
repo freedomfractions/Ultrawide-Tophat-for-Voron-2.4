@@ -6,7 +6,22 @@ The firmware does not decide what a tag means. It sends the tag's NDEF message a
 
 **Status:** running on one XIAO ESP32-S3 Sense with a PN5180 (its firmware 4.0), reading NTAG215 tags. Writing tags and ISO 15693 tags have not been tried on real hardware yet.
 
-## Build and flash
+## Flash it
+
+`tophat-nfc-firmware-0.1.0.bin` in the [v1.1.0 release](https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/tag/v1.1.0) is ready to flash, with nothing to build. Do it before the reader goes into the tray, where it covers the XIAO's buttons.
+
+1. Plug the XIAO into a computer. If it doesn't show up, hold BOOT while plugging it in.
+2. Open [Espressif's web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge, press **Connect** and pick the XIAO.
+3. Set the flash address to `0x0`, choose the file and press **Program**.
+4. Unplug the XIAO and plug it back in.
+
+Or with esptool (`pip install esptool`):
+
+```bash
+esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 tophat-nfc-firmware-0.1.0.bin      # COM5 or similar on Windows
+```
+
+## Build it yourself
 
 You need ESP-IDF 5.0.4 or newer. The [pn5180 driver](https://components.espressif.com/components/jef-sure/pn5180) is fetched on the first build (`dependencies.lock` pins its version).
 

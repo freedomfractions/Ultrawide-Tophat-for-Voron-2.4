@@ -71,7 +71,7 @@ Keep metal away from the antenna (the large copper loop on the module): no screw
 
 ## Printed parts
 
-The STLs are on [Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24), next to the tophat's. Each is already lying in its print orientation.
+The STLs and STEP files are on [Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24), next to the tophat's. Each is already lying in its print orientation.
 
 | Part | File | Print | Notes |
 |---|---|---|---|
@@ -90,7 +90,7 @@ The STLs are on [Printables](https://www.printables.com/model/1966397-ultrawide-
 ![The parts, from the outside in: screws, cover, reader, tray, wall](images/nfc-exploded.png)
 
 1. Press 4 heat-set inserts into the corners of the recess in the wall.
-2. Flash the XIAO ([firmware](firmware/README.md)) and solder the wires (above). The wires leave the reader on the side that faces the tray. Trim what sticks out on the other side to about 1 mm.
+2. Flash the XIAO ([the file and how](firmware/README.md#flash-it)) and solder the wires (above). The wires leave the reader on the side that faces the tray. Trim what sticks out on the other side to about 1 mm.
 3. Press the reader into the tray and clip the XIAO in behind it, with its USB port toward the open end. Plug the cable in and zip-tie it to the tray.
 4. Build the wall into the tophat like the Profile it replaces, and run the display cables through it first. The reader isn't needed for that.
 5. From outside, feed the USB cable into the wall and toward the back of the printer. Put the tray in and screw the cover on with 4x M3 x 8.
@@ -99,7 +99,7 @@ The cabin side stays closed. To get at the reader later, take off the cover and 
 
 ## Firmware
 
-In [firmware/](firmware/README.md): how to build and flash it. The messages between the reader and the Pi are listed there.
+In [firmware/](firmware/README.md): a file that is ready to flash, or how to build it yourself. The messages between the reader and the Pi are listed there.
 
 - ESP-IDF 5.x with the [jef-sure/pn5180](https://components.espressif.com/components/jef-sure/pn5180) component (MIT). It finds ISO 14443A and ISO 15693 tags, reads NDEF from both, and writes NDEF to NTAG and ISO 15693 tags.
 - The firmware sends each tag's NDEF message as it is. The Pi decides what it means, so new tag formats need no reflashing.
