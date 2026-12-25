@@ -1497,7 +1497,7 @@ function setup() {
           await save([['background', 'image', d.bg]]);
         }
         if (d.accent) {
-          const a = ['grey', 'red', 'blue'];
+          const a = ['gray', 'red', 'blue'];
           await save([['dashboard', 'accent', a[(a.indexOf(prefs.accent) + 1) % 3]]]);
         }
         if (d.under)

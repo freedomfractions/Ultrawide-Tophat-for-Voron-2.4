@@ -294,7 +294,7 @@ function guide() {
               `</button>`
           )
           .join('')}` +
-        `</div>${line('Picture behind the cards', UNDER.map(([v, l]) => opt('under', v, l)).join(''))}${line('Selected buttons', ['grey', 'red', 'blue'].map(v => opt('accent', v, v)).join(''))}${line('Clock when no cards are open', yn('clock'))}`,
+        `</div>${line('Picture behind the cards', UNDER.map(([v, l]) => opt('under', v, l)).join(''))}${line('Selected buttons', ['gray', 'red', 'blue'].map(v => opt('accent', v, v)).join(''))}${line('Clock when no cards are open', yn('clock'))}`,
     },
     {
       t: 'Cards',

@@ -57,7 +57,7 @@ accent: red
 | `layout_during_toolchange` | yes, no | yes | Show the `filament` layout for loads and unloads during a print too |
 | `finished_minutes` | 0 to 1440 | 20 | How long a finished print counts as "finished" |
 | `stop_hold` | 0 to 5 seconds | 1 | How long STOP must be held. `0` = a single tap |
-| `accent` | grey, red, blue | grey | Color of selected buttons |
+| `accent` | gray, red, blue | gray | Color of selected buttons |
 | `hide` | cards, or none | none | Cards you never want to see |
 
 ```ini
@@ -306,13 +306,13 @@ full_screen: no
 
 ## [macros]
 
-Which macros are greyed out while printing or paused.
+Which macros are grayed out while printing or paused.
 
 | Option | Values | Without it | What it does |
 |---|---|---|---|
-| `lock_while_printing` | macro names | **nothing is locked** | Greyed out during a print |
+| `lock_while_printing` | macro names | **nothing is locked** | Grayed out during a print |
 | `allow_while_printing` | macro names | nothing | Exceptions to that |
-| `lock_while_paused` | macro names | **nothing is locked** | Greyed out while paused |
+| `lock_while_paused` | macro names | **nothing is locked** | Grayed out while paused |
 | `allow_while_paused` | macro names | nothing | Exceptions to that |
 
 `*` stands for anything, so `BT_*` is every macro that starts with BT_. `allow` wins over `lock`.

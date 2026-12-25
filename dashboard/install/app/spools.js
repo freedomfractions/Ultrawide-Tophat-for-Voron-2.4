@@ -12,22 +12,6 @@ const MATERIALS = {
   PC: [280, 110, 1.2],
   PA: [275, 90, 1.14],
 };
-const COLOURS = [
-  ['Black', '000000'],
-  ['White', 'FFFFFF'],
-  ['Grey', '8C8C8C'],
-  ['Red', 'E42424'],
-  ['Orange', 'F07A1E'],
-  ['Yellow', 'F2C618'],
-  ['Green', '2EA043'],
-  ['Teal', '049DB3'],
-  ['Blue', '1F6FEB'],
-  ['Purple', '7B3FE4'],
-  ['Pink', 'E24D8B'],
-  ['Brown', '6B4226'],
-  ['Natural', 'E8E2D0'],
-  ['Clear', 'C9D6D6'],
-];
 const SP = {
   spools: [],
   filaments: [],
@@ -47,6 +31,8 @@ const SP = {
   wasActive: null, // the one before it, for Undo
   heard: false, // AFC has answered a SET_NEXT_SPOOL_ID since the screen started
   wiz: null,
+  col: null, // "Change color": the filament and what was picked (colors.js)
+  recolor: new Map(), // filaments with a new color that AFC's lanes don't show yet -> that color
   where: 'all',
   mat: '',
   linking: false,
@@ -141,15 +127,15 @@ const spName = s => {
   const n = (f.name || f.material || 'Spool').replace(/\s*\(1\.75\s*mm\)/i, '');
   return v && !n.toLowerCase().startsWith(v.toLowerCase()) ? `${v} ${n}` : n;
 };
-// Without the maker, for a narrow place: the colour is what tells two spools apart.
+// Without the maker, for a narrow place: the color is what tells two spools apart.
 const spShort = s => {
   const v = spVen(spFil(s)).name || '',
     n = spName(s);
   return v && n.toLowerCase().startsWith(v.toLowerCase() + ' ') ? n.slice(v.length + 1) : n;
 };
 const spHex = s => {
-  const h = spFil(s).color_hex || (spFil(s).multi_color_hexes || '').split(',')[0] || '';
-  return /^[0-9a-f]{6}$/i.test(h) ? '#' + h : '#7d8a93';
+  const h = hex6(spFil(s).color_hex || (spFil(s).multi_color_hexes || '').split(',')[0]);
+  return h ? '#' + h : '#7d8a93';
 };
 const spLeft = s => Math.max(0, Math.round(s.remaining_weight ?? 0));
 const spGram = s => (s.remaining_weight == null ? 'unknown amount' : spLeft(s) + ' g');
@@ -206,6 +192,7 @@ function spWatch() {
     SP.queued = SP.was = null;
     spForgot();
   }
+  spRecolor();
   // Nobody touched the screen for a while: the next tag is not about this lane, or this tag, any more.
   if (!open.includes('spools') || ((SP.lane || SP.linking) && Date.now() > wake + 60000))
     spClosed();
@@ -222,14 +209,14 @@ function spForgot() {
 // The card was closed: a lane or tag being picked, or a half-made spool, doesn't wait for a later tag.
 function spClosed() {
   if (SP.view == 'home' && !SP.lane && !SP.linking) return;
-  SP.wiz = SP.tag = null;
+  SP.wiz = SP.tag = SP.col = null;
   SP.linking = false;
   spGo('home');
 }
 function spGo(view) {
   SP.view = view;
   SP.lane = null;
-  if (['browse', 'define'].includes(view)) spGrow();
+  if (['browse', 'define', 'color'].includes(view)) spGrow();
 }
 function spNote(text, undo) {
   SP.note = { text, undo, until: Date.now() + 6000 };
@@ -704,6 +691,7 @@ function spHeader(name) {
       newtag: SP.tag && spHolder(SP.tag.uid) ? 'Tag' : 'New tag',
       browse: SP.linking ? 'Pick its spool' : name,
       define: 'New spool',
+      color: 'Change color',
     }[SP.view] || name;
   return {
     title: n
@@ -723,7 +711,7 @@ function spoolsView(width) {
   const back =
     SP.view == 'home'
       ? ''
-      : `<button class="sp-back" data-sp="${SP.linking ? 'newtag' : SP.view == 'define' && SP.wiz && SP.wiz.step > 1 ? 'wback' : 'home'}" aria-label="Back">${icon('back')}</button>`;
+      : `<button class="sp-back" data-sp="${SP.linking ? 'newtag' : SP.view == 'define' && SP.wiz && SP.wiz.step > 1 ? 'wback' : SP.view == 'color' ? 'cback' : 'home'}" aria-label="Back">${icon('back')}</button>`;
   const v =
     {
       home: spHomeView,
@@ -731,6 +719,7 @@ function spoolsView(width) {
       newtag: spNewTagView,
       browse: spBrowseView,
       define: spDefineView,
+      color: spColorView,
     }[SP.view] || spHomeView;
   return `<div class="sp ${spBig() ? 'wide' : ''}">${back}${v(width)}</div>`;
 }
@@ -838,7 +827,7 @@ function spSpoolView() {
     `${banner}<div class="sp-one">${art}<div class="col">${head}<div class="sp-stats">` +
     `<div><b>${Math.round(s.used_weight || 0)} g</b><small>used</small></div>` +
     `${m ? `<div><b>~${m} m</b><small>of filament</small></div>` : ''}${e != null ? `<div><b>${Math.round(e)} g</b><small>empty spool</small></div>` : ''}</div></div>` +
-    `<div class="col sp-acts">${main}${lanesRow}<div class="r">${spBtn('weigh', 'Weigh it', { v: s.id })}${spBtn('wrong', 'Wrong spool?', { v: s.id, off: !(s.tags || []).length })}${spBtn('usedup', 'Used up', { v: s.id, off: s.archived })}</div></div></div>`
+    `<div class="col sp-acts">${main}${lanesRow}<div class="r">${spBtn('weigh', 'Weigh it', { v: s.id })}${spBtn('wrong', 'Wrong spool?', { v: s.id, off: !(s.tags || []).length })}${spBtn('recolor', 'Change color', { v: s.id })}${spBtn('usedup', 'Used up', { v: s.id, off: s.archived })}</div></div></div>`
   );
 }
 function spNewTagView() {
@@ -921,7 +910,7 @@ function spBrowseView() {
     `${SP.lane ? `<div class="sp-banner w"><span>Which spool is in ${esc(laneName(lanes().find(x => x.id == SP.lane) || { id: SP.lane, n: SP.lane }).toLowerCase())}?${SP.reader && SP.reader.connected ? ' Pick it, or hold it to the reader.' : ''}</span></div>` : ''}` +
     `<div class="sp-bar">${chip('where', 'all', 'All')}${spAfc() ? chip('where', 'printer', 'In AFC') : ''}${chip('where', 'storage', 'Not loaded')}` +
     `${chip('where', 'notag', 'No tag')}${chip('where', 'empty', 'Used up')}${mats.length > 1 ? `<i></i>${chip('mat', '', 'Any')}${mats.map(m => chip('mat', m, esc(m))).join('')}` : ''}</div>` +
-    `<div class="scroll sp-grid">${SP.linking || SP.lane ? '' : `<button class="sp-tile new" data-sp="define">${icon('plus')}<b>New spool</b></button>`}` +
+    `<div class="scroll sp-grid" data-list="spools ${SP.where} ${esc(SP.mat)}">${SP.linking || SP.lane ? '' : `<button class="sp-tile new" data-sp="define">${icon('plus')}<b>New spool</b></button>`}` +
     `${list.map(spTile).join('') || '<div class="dim" style="padding:16px">No spools here</div>'}</div>`
   );
 }
@@ -933,7 +922,7 @@ function spDefineView() {
   const rail = `<div class="sp-steps">${steps
     .map(
       (n, i) =>
-        `<div class="${w.step == i + 1 || (w.step == 1.5 && !i) ? 'on' : w.step > i + 1 ? 'ok' : ''}"><i>${w.step > i + 1 ? '✓' : i + 1}</i>${n}</div>`
+        `<div class="${Math.floor(w.step) == i + 1 ? 'on' : w.step > i + 1 ? 'ok' : ''}"><i>${w.step >= i + 2 ? '✓' : i + 1}</i>${n}</div>`
     )
     .join('')}<span style="flex:1"></span>${spBtn('cancelwiz', 'Cancel')}</div>`;
   const f = w.fil && SP.filaments.find(x => x.id == w.fil);
@@ -951,8 +940,8 @@ function spDefineView() {
         )
         .join(
           ''
-        )}</div><div class="scroll sp-grid"><button class="sp-tile new" data-sp="newfil">${icon('plus')}<b>New filament</b>` +
-      `<small>Brand, material, colour</small></button>${fl
+        )}</div><div class="scroll sp-grid" data-list="filaments ${w.ven || ''}"><button class="sp-tile new" data-sp="newfil">${icon('plus')}<b>New filament</b>` +
+      `<small>Brand, material, color</small></button>${fl
         .map(
           x =>
             `<button class="sp-tile" data-sp="fil" data-v="${x.id}"><i class="sp-sw" style="--c:#${esc(x.color_hex || '7d8a93')}"></i>` +
@@ -960,7 +949,6 @@ function spDefineView() {
         )
         .join('')}</div>`;
   } else if (w.step == 1.5) {
-    const ok = w.nv && w.nm && w.nh;
     body = `<small class="dim">Brand${SP.vendors.length ? '' : ': add brands in Spoolman first'}</small><div class="sp-bar">${SP.vendors
       .map(
         v =>
@@ -973,12 +961,18 @@ function spDefineView() {
         m =>
           `<button class="sp-chip ${w.nm == m ? 'on' : ''}" data-sp="nm" data-v="${m}">${m}</button>`
       )
-      .join('')}</div><small class="dim">Colour</small><div class="sp-pal">${COLOURS.map(
-      ([n, h]) =>
-        `<button class="${w.nh == h ? 'on' : ''}" style="--c:#${h}" data-sp="nh" data-v="${h}" aria-label="${n}"></button>`
-    ).join(
-      ''
-    )}</div><div class="r" style="margin-top:auto">${spBtn('savefil', `Next: how much${w.nm ? ` (${MATERIALS[w.nm][0]}° / ${MATERIALS[w.nm][1]}°)` : ''}`, { cls: 'go', off: !ok })}</div>`;
+      .join(
+        ''
+      )}</div><div class="r" style="margin-top:auto">${spBtn('tocol', 'Next: color', { cls: 'go', off: !(w.nv && w.nm) })}</div>`;
+  } else if (w.step == 1.6) {
+    const [nozzle, bed] = spTemps(w);
+    body = colorPage(
+      w.col,
+      spBtn('savefil', `Next: how much${w.col.hex ? ` (${nozzle}° / ${bed}°)` : ''}`, {
+        cls: 'go',
+        off: !w.col.hex,
+      })
+    );
   } else if (w.step == 2) {
     const e = f && (f.spool_weight ?? spVen(f).empty_spool_weight);
     const amt = [
@@ -1045,33 +1039,135 @@ const spGrams = (w, f) =>
       ? Math.max(0, w.weighed - ((f.spool_weight ?? spVen(f).empty_spool_weight) || 0))
       : w.amt
   );
+// The maker's temperatures if the catalog has them, else the usual ones for the material
+const spTemps = w => {
+  const c = w.col.cat || {},
+    m = MATERIALS[w.nm];
+  return [c.nozzle || m[0], c.bed || m[1]];
+};
 async function spSaveFilament() {
   const w = SP.wiz;
   if (w.busy) return; // a second tap while Spoolman is still saving
   w.busy = true;
   const v = SP.vendors.find(x => x.id == w.nv),
-    [nozzle, bed, density] = MATERIALS[w.nm],
-    colour = COLOURS.find(c => c[1] == w.nh)[0];
+    c = w.col,
+    cat = c.cat || {},
+    material = cat.material || w.nm,
+    name = colorName(c, material),
+    [nozzle, bed] = spTemps(w);
+  // The same one twice would split its spools over two filaments. The maker's black and yours may differ a little.
+  const plain = n => american((n || '').replace(/\(1\.75\s*mm\)/i, '')).toLowerCase(),
+    have = SP.filaments.find(
+      x =>
+        spVen(x).id == w.nv &&
+        x.material == material &&
+        ((cat.id && x.external_id == cat.id) || plain(x.name) == plain(name)) &&
+        colorDiff(spHex({ filament: x }), '#' + c.hex) < (cat.id ? 23 : 3)
+    );
   try {
-    const f = await sm('POST', '/filament', {
-      name: `${colour} ${w.nm}`,
-      vendor_id: v.id,
-      material: w.nm,
-      color_hex: w.nh,
-      density,
-      diameter: 1.75,
-      weight: 1000,
-      spool_weight: v.empty_spool_weight ?? null,
-      settings_extruder_temp: nozzle,
-      settings_bed_temp: bed,
-    });
-    SP.filaments.push(f);
+    const f =
+      have ||
+      (await sm('POST', '/filament', {
+        name,
+        vendor_id: v.id,
+        material,
+        ...colorBody(c),
+        density: cat.density || MATERIALS[w.nm][2],
+        diameter: 1.75,
+        weight: cat.weight || 1000,
+        spool_weight: cat.spool ?? v.empty_spool_weight ?? null,
+        settings_extruder_temp: nozzle,
+        settings_bed_temp: bed,
+        ...(cat.id ? { external_id: cat.id } : {}),
+      }));
+    if (have) say(`Spoolman has it already: ${spName({ filament: f })}`);
+    else SP.filaments.push(f);
     Object.assign(w, { fil: f.id, step: 2 });
   } catch (e) {
     fail(e);
   }
   w.busy = false;
   draw();
+}
+
+// ---------- another color for a spool. Spoolman keeps it on the filament, so its other spools get it too.
+function spColorView() {
+  const c = SP.col,
+    s = c && spById(c.spool),
+    f = spFil(s);
+  if (!s) return '<div class="empty">That spool is not in Spoolman any more</div>';
+  const others = SP.spools.filter(x => spFil(x).id == f.id && x.id != s.id && !x.archived),
+    ln = lanes().filter(l => spFil(spById(l.spool_id)).id == f.id),
+    { name, changed, renamed } = spColorNew(c, f);
+  const tells = [
+    others.length
+      ? `Same filament: ${others.length > 4 ? plural(others.length, 'other spool') : others.map(x => '#' + x.id).join(', ')} change${others.length > 1 ? '' : 's'} too`
+      : '',
+    ln.length && spAfc() && (printing() || paused()) ? 'AFC shows it after the print' : '',
+  ].filter(Boolean);
+  const pick = (v, n) =>
+    `<button class="${renamed == !!v ? 'on' : ''}" data-sp="crename" data-v="${v}">${esc(n)}</button>`;
+  return (
+    `<div class="sp-wiz"><div class="sp-chg"><div class="sp-now">${spArt({ ...s, filament: c.hex ? { ...f, color_hex: c.hex } : f })}` +
+    `<div class="cut"><b class="cut">#${s.id}</b><small class="cut">${esc(spName(s))}</small></div></div>` +
+    `${c.hex && name != f.name ? `<small class="dim">Name</small>${pick(1, name)}${pick('', `Keep ${f.name || 'no name'}`)}` : ''}` +
+    `${tells.map(t => `<small class="dim">${t}</small>`).join('')}</div>` +
+    `<div class="col">${colorPage(c, spBtn('csave', 'Save', { cls: 'go', off: !changed }), renamed ? name : f.name)}</div></div>`
+  );
+}
+// The new name, unless the color stays about the same: then the name is still right. Either can be tapped.
+function spColorNew(c, f) {
+  const name = c.hex ? colorName(c, f.material || '') : f.name,
+    was = spHex({ filament: f }),
+    now = '#' + c.hex,
+    renamed = !!c.hex && name != f.name && (c.rename ?? colorDiff(was, now) > 23);
+  const same = c.hexes
+    ? c.hexes.join().toLowerCase() == (f.multi_color_hexes || '').toLowerCase()
+    : now.toLowerCase() == was.toLowerCase() && !f.multi_color_hexes;
+  return { name, renamed, changed: !!c.hex && (!same || renamed) };
+}
+async function spSaveColor() {
+  const c = SP.col,
+    s = spById(c.spool),
+    f = spFil(s);
+  if (c.busy) return;
+  c.busy = true;
+  const { name, renamed } = spColorNew(c, f);
+  try {
+    await sm('PATCH', `/filament/${f.id}`, { ...colorBody(c), ...(renamed ? { name } : {}) });
+  } catch (e) {
+    c.busy = false;
+    return fail(e);
+  }
+  SP.recolor.set(
+    f.id,
+    `COLOR=${c.hex}` +
+      (c.hexes
+        ? ` COLORS=${c.hexes.join()} COLOR_MODE=${c.along == 'coaxial' ? 'coaxial' : 'gradient'}`
+        : '')
+  );
+  await SP.getting; // one that started before the change still has the old color
+  await spGet(true);
+  if (SP.col == c) {
+    SP.col = null;
+    spGo('spool');
+  }
+  spNote(`Color changed${renamed ? `: ${name}` : ''}`);
+  draw(); // tells AFC too, see spRecolor
+}
+// AFC reads a spool's color when it goes into a lane, so tell it the new one. Not during a print.
+async function spRecolor() {
+  if (!SP.recolor.size || SP.telling || printing() || paused() || klippy != 'ready' || busy) return;
+  const was = [...SP.recolor],
+    color = l => SP.recolor.get(spFil(spById(l.spool_id)).id),
+    g = (spAfc() ? lanes() : []).filter(color).map(l => `SET_COLOR LANE=${l.id} ${color(l)}`);
+  SP.recolor.clear();
+  if (!g.length) return;
+  SP.telling = true;
+  const sent = await send(g.join('\n'), 'spool', 'AFC gets the new color');
+  SP.telling = false;
+  // A print just started: after it, then. Unless the color was changed again meanwhile.
+  if (!sent && printing()) SP.recolor = new Map([...was, ...SP.recolor]);
 }
 async function spSaveSpool(next) {
   const w = SP.wiz,
@@ -1178,27 +1274,55 @@ function spoolsTap(d) {
     'f-where': () => (SP.where = v),
     'f-mat': () => (SP.mat = v),
     // the steps of a new spool
+    ...Object.fromEntries(
+      Object.entries(COLOR_TAPS).map(([k, f]) => [
+        k,
+        () => {
+          const c = SP.view == 'color' ? SP.col : w && w.col;
+          if (c) f(c, v);
+        },
+      ])
+    ),
+    recolor: () => {
+      const f = spFil(s);
+      SP.col = colorStart(spVen(f).name || '', ((f.material || '').match(/^[a-z]+/i) || [''])[0], {
+        spool: s.id,
+      });
+      spGo('color');
+    },
+    crename: () => (SP.col.rename = !!v),
+    cback: () => {
+      SP.col = null;
+      spGo('spool');
+    },
+    csave: spSaveColor,
     cancelwiz: () => {
       SP.wiz = null;
       spGo(SP.tag ? 'newtag' : 'home');
     },
     wback: () =>
       (w.step =
-        w.step == 1.5
-          ? 1
-          : w.step == 4
-            ? w.uid && !w.tapped
-              ? 2
-              : SP.agent
-                ? 3
-                : 2
-            : Math.max(1, w.step - 1)),
+        w.step == 1.6
+          ? 1.5
+          : w.step == 1.5
+            ? 1
+            : w.step == 4
+              ? w.uid && !w.tapped
+                ? 2
+                : SP.agent
+                  ? 3
+                  : 2
+              : Math.max(1, w.step - 1)),
     ven: () => (w.ven = v ? +v : null),
     fil: () => Object.assign(w, { fil: +v, step: 2 }),
     newfil: () => (w.step = 1.5),
     nv: () => (w.nv = +v),
     nm: () => (w.nm = v),
-    nh: () => (w.nh = v),
+    tocol: () => {
+      const maker = spVen({ vendor: SP.vendors.find(x => x.id == w.nv) }).name;
+      if (!w.col || w.col.maker != maker || w.col.material != w.nm) w.col = colorStart(maker, w.nm);
+      w.step = 1.6;
+    },
     savefil: spSaveFilament,
     amt: () => {
       if (v != 'w') return (w.amt = +v);

@@ -21,8 +21,8 @@ What a tag can say about itself:
 | A link that runs `SET_NEXT_SPOOL_ID ... SPOOL_ID=<id>` | `"format": "spool_id_link"`, `spool_id` |
 | `web+spoolman:s-<id>` or `web+spoolman:f-<id>` | `"format": "spoolman_link"`, `spool_id` or `filament_id` |
 | nfc2klipper text, `SPOOL:<id>` / `FILAMENT:<id>` | `"format": "nfc2klipper"` |
-| OpenSpool JSON | `"format": "openspool"`, material, brand, colour, temperatures |
-| OpenPrintTag (Prusa) | `"format": "openprinttag"`, material, name, brand, colour, weights, temperatures |
+| OpenSpool JSON | `"format": "openspool"`, material, brand, color, temperatures |
+| OpenPrintTag (Prusa) | `"format": "openprinttag"`, material, name, brand, color, weights, temperatures |
 
 ## Install
 

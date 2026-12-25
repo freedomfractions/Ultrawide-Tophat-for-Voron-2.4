@@ -359,7 +359,7 @@ try {
             `[...document.querySelectorAll('.card[data-k=afc] .nx')].map(e=>e.textContent.trim()+(e.classList.contains('low')?'!':'')).join()`
           );
         ok(
-          'says which lane takes over, and warns about another colour',
+          'says which lane takes over, and warns about another color',
           (await nx()) == 'then lane 4!,,,then lane 3',
           await nx()
         );
@@ -387,8 +387,8 @@ try {
         await tap('[data-runout=lane4]');
         await look('runout-pick');
         ok(
-          'runout: warns about another colour',
-          /Other colour/.test(await ev(`$('#pop').textContent`))
+          'runout: warns about another color',
+          /Other color/.test(await ev(`$('#pop').textContent`))
         );
         await tap('#pop [data-v=lane1]');
         await sleep(400);
@@ -902,7 +902,7 @@ try {
         await tap('#pop [data-accent]');
         await sleep(250);
         ok(
-          'Setup changes the button colour',
+          'Setup changes the button color',
           /^accent: red /m.test(await ev('printer.conf')) && a != (await c()),
           await c()
         );
@@ -911,7 +911,7 @@ try {
         await sleep(250);
         await tap('#pop [data-accent]');
         await sleep(250);
-        ok('and back', /^accent: grey /m.test(await ev('printer.conf')) && a == (await c()));
+        ok('and back', /^accent: gray /m.test(await ev('printer.conf')) && a == (await c()));
       }
       await tap('[data-under]');
       await sleep(200);
@@ -1996,6 +1996,8 @@ try {
         'spools: a tap opens the spool',
         /Inland ABS Natural/.test(await ev(`card('spools').textContent`))
       );
+      // the command goes out just after the spool is drawn
+      for (let i = 0; i < 30 && !/SET_NEXT_SPOOL_ID/.test(await log()); i++) await sleep(100);
       ok('spools: and makes it the next load', /SET_NEXT_SPOOL_ID SPOOL_ID=2$/m.test(await log()));
       await ev(`printer.fill('lane3')`);
       await sleep(400);
@@ -2104,7 +2106,7 @@ try {
       await ev(`open=['spools'];expanded.add('spools');${bare}`);
       await sleep(400);
       ok(
-        'spools: a lane shows its spool number and colour, without the maker',
+        'spools: a lane shows its spool number and color, without the maker',
         /^Lane 1 #\d+/.test(
           await ev(`card('spools').querySelector('.sp-in button').textContent`)
         ) && !/Polymaker/.test(await ev(`card('spools').querySelector('.sp-in').textContent`))
@@ -2465,6 +2467,247 @@ try {
       await tap('#pop [data-i="1"]');
       await sleep(400);
       ok('spools: used up without a weight', await ev('spById(3).archived'), await toast());
+      // colors: the maker's own, a custom one, and another color for a spool
+      const pickColor = async n => {
+        await ev(
+          `[...document.querySelectorAll('#scr [data-sp=ccat]')].find(b=>b.textContent.trim()==${JSON.stringify(n)}).scrollIntoView({block:'center'})`
+        );
+        await sleep(150);
+        await tap(
+          `#scr [data-sp="ccat"][data-v="${await ev(`[...document.querySelectorAll('#scr [data-sp=ccat]')].find(b=>b.textContent.trim()==${JSON.stringify(n)}).dataset.v`)}"]`
+        );
+      };
+      const newFilament = async (brand, material) => {
+        await ev(`SP.wiz=null;spGo('home');draw()`);
+        await sleep(200);
+        await tap('#scr [data-sp="define"]');
+        await tap('#scr [data-sp="newfil"]');
+        await tap(`#scr [data-sp="nv"][data-v="${brand}"]`);
+        await tap(`#scr [data-sp="nm"][data-v="${material}"]`);
+        await look(`spools-new-${material.toLowerCase()}`);
+        await tap('#scr [data-sp="tocol"]');
+        await sleep(400);
+      };
+      const foot = () => ev(`document.querySelector('#scr .sp-foot').textContent`),
+        disabled = act => ev(`document.querySelector('#scr [data-sp=${act}]').disabled`);
+      await fresh();
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await newFilament(2, 'ABS');
+      ok(
+        "colors: the maker's own list",
+        (await ev(`document.querySelectorAll('#scr [data-sp=ccat]').length`)) == 28 &&
+          (await disabled('savefil'))
+      );
+      await pickColor('Dark Gray');
+      ok(
+        'colors: says what was picked',
+        /^PolyLite Dark Gray ABS#474648/.test(await foot()),
+        await foot()
+      );
+      await look('spools-colors');
+      const top = () => ev(`document.querySelector('#scr .sp-cols').scrollTop`);
+      await pickColor('Purple');
+      const y = await top();
+      await sleep(1300);
+      ok(
+        'colors: the list stays where it was scrolled',
+        y > 50 && (await top()) == y,
+        `${y} ${await top()}`
+      );
+      await pickColor('Dark Gray');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      const made = `SP.filaments[SP.filaments.length-1]`;
+      ok(
+        "colors: saved with the maker's name, color and empty spool",
+        /POST \/v1\/filament \{"name":"PolyLite Dark Gray ABS","vendor_id":2,"material":"ABS","color_hex":"474648".*"density":1.12.*"spool_weight":140.*"external_id":"polymakerabspolylitedarkgrey"/.test(
+          await ev('printer.log.join("\\n")')
+        ) && (await ev('SP.wiz.step')) == 2,
+        await ev('printer.log.join("\\n")')
+      );
+      const n3 = await ev('SP.filaments.length');
+      await newFilament(2, 'ABS');
+      await pickColor('Dark Gray');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      ok(
+        'colors: the same one again is not made twice',
+        (await ev('SP.filaments.length')) == n3 &&
+          (await ev(`SP.wiz.fil==${made}.id&&SP.wiz.step==2`)) &&
+          /has it already/.test(await toast()),
+        await toast()
+      );
+      // one from before, named by hand; and one that was given another color since
+      await ev(
+        `(async()=>{const go=(m,p,b)=>printer.rpc('server.spoolman.proxy',{request_method:m,path:p,body:b});` +
+          `await go('POST','/v1/filament',{name:'PolyLite Black ABS (1.75mm)',vendor_id:2,material:'ABS',color_hex:'000000'});` +
+          `await go('PATCH','/v1/filament/'+${made}.id,{color_hex:'E42424'});await spGet(true)})()`
+      );
+      await newFilament(2, 'ABS');
+      await pickColor('Black');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      ok(
+        'colors: finds the one that was named by hand',
+        (await ev(`SP.filaments.find(f=>f.id==SP.wiz.fil).name`)) == 'PolyLite Black ABS (1.75mm)',
+        await ev(`SP.filaments.find(f=>f.id==SP.wiz.fil).name`)
+      );
+      await newFilament(2, 'ABS');
+      await pickColor('Dark Gray');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      ok(
+        'colors: one that was recolored since is not the same any more',
+        (await ev(`SP.filaments.length`)) == n3 + 2 && (await ev(`${made}.color_hex`)) == '474648',
+        `${await ev('SP.filaments.length')} ${n3}`
+      );
+      await newFilament(2, 'PLA');
+      const count = () => ev(`document.querySelectorAll('#scr [data-sp=ccat]').length`),
+        allPla = await count();
+      await tap('#scr [data-sp="cfam"][data-v="Blue"]');
+      const blues = await count();
+      ok(
+        'colors: a long list can be narrowed to one color',
+        allPla > 30 && blues > 2 && blues < 15,
+        `${allPla} ${blues}`
+      );
+      await look('spools-colors-blue');
+      await tap('#scr [data-sp="cfam"][data-v=""]');
+      await pickColor('Panchroma Dual Flamingo (Pink-Red)');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      ok(
+        'colors: two colors in one filament',
+        /"color_hex":null,"multi_color_hexes":"EAADBD,ED2F2E","multi_color_direction":"coaxial"/.test(
+          await ev('printer.log.join("\\n")')
+        )
+      );
+      // a maker without a list: the plain colors and their shades
+      await newFilament(3, 'ABS');
+      ok(
+        'colors: a maker without a list says so',
+        /no list of Inland ABS/.test(await text()),
+        await text()
+      );
+      await tap('#scr [data-sp="cbase"][data-v="Red"]');
+      await tap('#scr .sp-shades button:nth-child(2)');
+      await look('spools-custom');
+      ok('colors: a darker red', /^Dark Red ABS#771313/.test(await foot()), await foot());
+      await tap('#scr [data-sp="cname"][data-v="Maroon"]');
+      await tap('#scr [data-sp="savefil"]');
+      await sleep(400);
+      ok(
+        'colors: a custom color, with the name that was picked',
+        /"name":"Maroon ABS","vendor_id":3,"material":"ABS","color_hex":"771313"/.test(
+          await ev('printer.log.join("\\n")')
+        )
+      );
+      await newFilament(3, 'ABS');
+      await tap('#scr [data-sp="cbase"][data-v="Clear"]');
+      ok('colors: clear stays clear', /^Clear ABS#C9D6D6/.test(await foot()), await foot());
+      await tap('#scr [data-sp="cbase"][data-v="Black"]');
+      await tap('#scr .sp-shades button:nth-child(3)');
+      ok(
+        'colors: from black to dark gray, and the gray dot is on',
+        /^Dark Gray ABS/.test(await foot()) &&
+          (await ev(`document.querySelector('#scr .sp-dot.on').dataset.v`)) == 'Gray',
+        await foot()
+      );
+      await tap('#scr [data-sp="chex"]');
+      for (const k of '47464') await tap(`#pop [data-n="${k}"]`);
+      ok('colors: a hex code needs six', await ev(`$('#pop [data-n="Set"]').disabled`));
+      await tap('#pop [data-n="8"]');
+      await look('spools-hex');
+      await tap('#pop [data-n="Set"]');
+      ok(
+        'colors: a hex code gets a name',
+        /^Dark Gray ABS#474648/.test(await foot()),
+        await foot()
+      );
+      await tap('#scr [data-sp="wback"]');
+      await tap('#scr [data-sp="nm"][data-v="PETG"]');
+      await tap('#scr [data-sp="tocol"]');
+      await sleep(300);
+      ok('colors: another material starts over', await disabled('savefil'));
+      // another color for a spool in a lane: its other spools get it too, and AFC is told
+      await fresh();
+      await ev(
+        `printer.push({'AFC_stepper lane3':{spool_id:9,color:'#000000'},'AFC_stepper lane4':{spool_id:11,color:'#000000'}});SP.sel=9;open=['spools'];expanded.add('spools');spGo('spool');draw()`
+      );
+      await sleep(300);
+      await look('spools-spool');
+      await tap('#scr [data-sp="recolor"]');
+      await sleep(400);
+      ok(
+        'colors: warns about the other spools of that filament',
+        /#11 changes too/.test(await text()) && (await disabled('csave')),
+        await text()
+      );
+      await pickColor('Gray');
+      await look('spools-recolor');
+      // Spoolman is being read just then, with the old color in its answer
+      await ev(
+        `(()=>{const q=printer.rpc,slow=q.bind(printer);printer.rpc=async(m,p)=>{const r=await slow(m,p);if(p&&p.request_method=='GET')await new Promise(k=>setTimeout(k,250));return r};spGet(true);setTimeout(()=>printer.rpc=q,900)})()`
+      );
+      await tap('#scr [data-sp="csave"]');
+      await sleep(900);
+      await sleep(600);
+      const l4 = await ev('printer.log.join("\\n")');
+      ok(
+        'colors: saved, with the new name',
+        /PATCH \/v1\/filament\/1 \{"color_hex":"75787B","multi_color_hexes":null,"multi_color_direction":null,"name":"Gray ABS"\}/.test(
+          l4
+        ) && (await ev(`SP.view+SP.sel+spName(spById(11))`)) == 'spool9Sunlu Gray ABS',
+        l4
+      );
+      ok(
+        'colors: and AFC shows it on both lanes',
+        (await sent(/SET_COLOR LANE=lane[34] COLOR=75787B/g)) == 2 &&
+          (await ev(`klipperStatus['AFC_stepper lane4'].color`)) == '#75787B' &&
+          (await sent(/SET_SPOOL_ID/g)) == 0,
+        l4
+      );
+      // during a print: Spoolman now, AFC after it. And the name can stay.
+      await ev(`printer.scene('printing');tick();SP.sel=9;spGo('spool');draw()`);
+      await ev(`printer.push({'AFC_stepper lane3':{spool_id:9}});printer.log.length=0`);
+      await sleep(300);
+      await tap('#scr [data-sp="recolor"]');
+      await sleep(300);
+      ok('colors: during a print says when', /after the print/.test(await text()), await text());
+      await tap('#scr [data-sp="ctab"][data-v="own"]');
+      await tap('#scr [data-sp="cbase"][data-v="Teal"]');
+      await tap('#scr [data-sp="crename"][data-v=""]');
+      await look('spools-recolor-custom');
+      await tap('#scr [data-sp="csave"]');
+      await sleep(600);
+      ok(
+        'colors: during a print nothing goes to AFC, and the name can stay',
+        (await sent(
+          /PATCH \/v1\/filament\/1 \{"color_hex":"049DB3","multi_color_hexes":null,"multi_color_direction":null\}/g
+        )) == 1 && (await sent(/SET_COLOR/g)) == 0,
+        await ev('printer.log.join("\\n")')
+      );
+      await ev(`printer.scene('idle');tick();draw()`);
+      await sleep(600);
+      ok(
+        'colors: after the print it does',
+        (await sent(/SET_COLOR LANE=lane3 COLOR=049DB3/g)) == 1
+      );
+      // an older Spoolman, or one without its catalog
+      await fresh();
+      await ev(
+        `CAT.clear();self._sm=sm;sm=async(m,p,...a)=>{if(/external/.test(p))throw new Error('Not Found');return _sm(m,p,...a)}`
+      );
+      await tap('#rail [data-tog="spools"]');
+      await sleep(300);
+      await newFilament(2, 'ABS');
+      ok(
+        'colors: without a catalog the plain colors are there',
+        !!(await ev(`!!document.querySelector('#scr [data-sp=cbase]')`)) && !(await toast()),
+        await toast()
+      );
+      await ev(`sm=_sm;CAT.clear()`);
       await fresh('[]');
       await ev(`printer.scene('idle')`);
     }

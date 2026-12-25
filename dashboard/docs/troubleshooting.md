@@ -93,9 +93,9 @@ It starts from the slicer's estimate. If the print file has none, it can only go
 
 ## Buttons
 
-### A button is grey
+### A button is gray
 
-See [what is locked when](screen.md#what-is-locked-when). The level button is also grey until the printer is homed.
+See [what is locked when](screen.md#what-is-locked-when). The level button is also gray until the printer is homed.
 
 ### A light doesn't react
 

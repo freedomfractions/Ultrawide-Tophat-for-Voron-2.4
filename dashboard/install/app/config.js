@@ -149,9 +149,9 @@ const Conf = (() => {
           return f && f.name;
         })
         .filter(Boolean);
-    const accent = (d.accent || 'grey').toLowerCase();
-    if (!['grey', 'red', 'blue'].includes(accent))
-      warn.push(`accent can’t be ${accent}, use grey, red or blue`);
+    const accent = (d.accent || 'gray').toLowerCase().replace('grey', 'gray');
+    if (!['gray', 'red', 'blue'].includes(accent))
+      warn.push(`accent can’t be ${accent}, use gray, red or blue`);
     return {
       accent,
       warn,

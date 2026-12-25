@@ -181,10 +181,18 @@ The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) throug
 
 - **Your lanes** (with AFC), at the top: each lane and its spool. A lane with filament but **No spool set** stands out, because what it prints isn't counted on any spool. Tap it and pick the spool, or hold the spool to the reader. AFC forgets a lane's spool when you eject it, unless `remember_spool` is on in AFC.
 - **All spools:** filter by what is in AFC, not loaded, without a tag, used up, or by material. Tap one to open it.
-- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool) and **Used up**.
-- **New spool:** pick the filament or make one (brand, material, colour), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
+- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool), [**Change color**](#picking-a-color) and **Used up**.
+- **New spool:** pick the filament or make one (brand, material, [color](#picking-a-color)), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
 - **With one spool on the printer** (no AFC), the same works with Moonraker's active spool, which Spoolman counts the filament on. Tapping a spool, or **Use this spool**, makes it the active one, with **Undo** back to the one before. The home view shows which spool the printer is using, and a new spool asks *Is this the spool you're putting on now?*. During a print it asks first, because the rest of the print would count on the new spool.
 - **With another filament changer** (Happy Hare), the card leaves the active spool alone: set the spool in the changer.
+
+### Picking a color
+
+![The maker's colors for a new filament](images/spools-colors.png)
+
+- **The maker's own colors** come first, from the catalog in Spoolman (0.26 or newer). Picking one also fills in its name and the weight of the empty spool. A long list can be narrowed to one color with the dots at the top.
+- **Custom** has plain colors, each with its shades from dark to light, and **Hex code** for an exact one. Pick a name for it below. Makers without a list, and older versions of Spoolman, start here.
+- **Change color**, on a spool, uses the same page. Spoolman keeps the color on the filament, so its other spools change too; the page names them. With AFC the spool's lane gets the new color as well, after the print if one is running.
 
 ### With the NFC reader
 

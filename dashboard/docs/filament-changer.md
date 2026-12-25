@@ -41,7 +41,7 @@ In AFC, a lane can have a *runout lane*: the one that takes over. The card then 
 
 **Orange means: look at this one.** The next spool is empty, or has another material or color.
 
-To change it, pick the lane and tap **∞** (AFC and Mainsail call it *infinite spool*). The button names the lane that takes over. Without a name, the print pauses when the lane runs out. It works while printing too, but not during a filament change. AFC remembers it through a restart, and keeps it when you put another spool in the lane, so look at it after a colour change.
+To change it, pick the lane and tap **∞** (AFC and Mainsail call it *infinite spool*). The button names the lane that takes over. Without a name, the print pauses when the lane runs out. It works while printing too, but not during a filament change. AFC remembers it through a restart, and keeps it when you put another spool in the lane, so look at it after a color change.
 
 The same with AFC's own command, in the Mainsail console (`RUNOUT=NONE` pauses the print):
 

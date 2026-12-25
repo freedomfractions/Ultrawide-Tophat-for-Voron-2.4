@@ -87,7 +87,7 @@ t('a layout with no cards is fine', () => {
   assert.equal(c.bg, 'pics/a b.jpg');
   assert.equal(Conf.parse(def).bg, 'columns');
   assert.equal(Conf.parse(def).under, 25);
-  assert.equal(Conf.parse(def).accent, 'grey');
+  assert.equal(Conf.parse(def).accent, 'gray');
   assert.equal(Conf.parse('[dashboard]\naccent: Red').accent, 'red');
   assert(Conf.parse('[dashboard]\naccent: pink').warn.length);
   assert.equal(Conf.parse('[background]\nimage: none').bg, '');
@@ -638,4 +638,108 @@ t('buttons, titles, hidden cards and macro groups', () => {
     }
   });
 }
+{
+  const C = require('../app/colors.js'),
+    row = (name, color_hex, o = {}) => ({
+      id: name + (o.id || ''),
+      manufacturer: 'Polymaker',
+      name,
+      material: 'ABS',
+      weight: 1000,
+      diameter: 1.75,
+      color_hex,
+      ...o,
+    });
+  t('colors: a hex code gets the name a person would give it', () => {
+    for (const [hex, name] of Object.entries({
+      474648: 'Dark Gray',
+      '8C8D93': 'Gray',
+      '000000': 'Black',
+      '16161A': 'Black',
+      FFFFFF: 'White',
+      '003276': 'Dark Blue',
+      E42424: 'Red',
+    }))
+      assert.equal(C.colorLike(hex).name, name, hex);
+    assert.equal(C.colorLike('2B2B2B').family, 'Black');
+    assert.equal(C.colorLike('4A4A4A').family, 'Gray');
+    assert.equal(C.colorLike('FFFFFF').family, 'White');
+    assert.notEqual(C.colorLike('F0EBE8').family, 'Clear');
+  });
+  t('colors: every plain color is one of its own shades, and all are real colors', () => {
+    for (const [n, h] of C.COLORS) {
+      assert(
+        C.shades(n).some(x => x[0] == n && x[1] == h),
+        n
+      );
+      for (const x of C.shades(n)) assert(/^[0-9A-F]{6}$/.test(x[1]), x.join());
+      assert.equal(new Set(C.shades(n).map(x => x[1])).size, C.shades(n).length, n);
+    }
+  });
+  t("colors: the maker's list has one of each, for 1.75 mm, without the words they share", () => {
+    const l = C.makerColors(
+      [
+        row('PolyLite™ White', 'F0EBE8'),
+        row('PolyLite™ Dark Grey', '474648', { weight: 3000, id: 3 }),
+        row('PolyLite™ Dark Grey', '474648'),
+        row('PolyLite™ Dark Grey', '474648', { diameter: 2.85, id: 285 }),
+        row('PolyLite™ Red', 'F3442B80'),
+        row('PolyLite™ Pine', '112233', { material: 'ASA' }),
+        row('PolyLite™ No color', null),
+        row('Black', '000000', { manufacturer: 'Sunlu' }),
+      ],
+      'polymaker',
+      'ABS'
+    );
+    assert.deepEqual(
+      l.map(c => c.short),
+      ['Dark Gray', 'White', 'Red']
+    );
+    assert.equal(l[1].family, 'White'); // the maker says so, the color is a little warm
+    assert.equal(l[0].name, 'PolyLite Dark Gray');
+    assert.equal(l[0].weight, 1000);
+    assert.equal(l[2].hex, 'F3442B');
+  });
+  t('colors: two colors in one filament, and a single color keeps its whole name', () => {
+    const [c, ...more] = C.makerColors(
+      [
+        row('Dual Flamingo', null, {
+          color_hexes: ['EAADBD', 'ED2F2E'],
+          multi_color_direction: 'coaxial',
+        }),
+      ],
+      'Polymaker',
+      'ABS'
+    );
+    assert.equal(more.length, 0);
+    assert.deepEqual(
+      [c.short, c.hexes, c.along],
+      ['Dual Flamingo', ['EAADBD', 'ED2F2E'], 'coaxial']
+    );
+  });
+  t('colors: makers as people write them', () => {
+    const rows = [
+      row('Jade', '00AA66', { manufacturer: 'Bambu Lab', material: 'PLA' }),
+      row('Teal', '00AAAA', { manufacturer: '3D-Fuel', material: 'PLA+' }),
+      row('Lime', 'AAFF00', { manufacturer: 'eSUN', material: 'PLA-CF' }),
+    ];
+    const of = (m, mat = 'PLA') => C.makerColors(rows, m, mat).map(c => c.name);
+    assert.deepEqual(of('Bambu'), ['Jade']);
+    assert.deepEqual(of('3D Fuel'), ['Teal']);
+    assert.deepEqual(of('ESUN Filament'), ['Lime']);
+    assert.deepEqual(of('Gizmodorks'), []);
+    assert.deepEqual(of('eS'), []);
+    assert.deepEqual(of(''), []);
+    assert.deepEqual(of('Bambu Lab', 'PL'), []);
+  });
+  t('colors: American spelling', () => {
+    assert.equal(C.american('PolyLite™ Dark Grey'), 'PolyLite Dark Gray');
+    assert.equal(C.american('GREY / Greyish / Greyhound'), 'GRAY / Grayish / Greyhound');
+  });
+}
+t('the old spelling of gray still works', () => {
+  const c = Conf.parse('[dashboard]\naccent: grey');
+  assert.equal(c.accent, 'gray');
+  assert.deepEqual(c.warn, []);
+});
 console.log(n, 'passed');

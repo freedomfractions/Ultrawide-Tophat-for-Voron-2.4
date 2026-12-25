@@ -43,7 +43,7 @@ const Detect = (() => {
   }
   // sure = safe to put on the screen unasked. Other pins could be anything, a power supply for example, so those are only offered.
   // Strips run by the led_effect add-on: a plain SET_LED is painted over at once, so those are switched through their effects.
-  // An effect that is one steady colour is a light. Off stops everything on the same LEDs, and nothing on others.
+  // An effect that is one steady color is a light. Off stops everything on the same LEDs, and nothing on others.
   function ledEffects(objects, settings, strip) {
     const all = objects
       .filter(o => /^led_effect /.test(o))
@@ -203,7 +203,7 @@ hold_after_arranging: 60      # seconds to leave your cards alone after you move
 layout_during_toolchange: yes # show the filament layout for loads and unloads during a print too. no = leave the cards alone then
 finished_minutes: 20          # how long "finished" lasts before it counts as idle
 stop_hold: 1                  # seconds the red STOP button must be held (0 = a single tap)
-accent: grey                  # selected buttons: grey, red or blue
+accent: gray                  # selected buttons: gray, red or blue
 hide: none                    # cards you never want, for example: macros, lights
 
 # Your own names for the cards. Leave one out to keep the normal name.
@@ -288,7 +288,7 @@ graph_minutes: 10
 # One section per sensor. The title is the name on the screen, so call it what you like (and use the same name above).
 # source = the Klipper section, or one value inside it, like: nevermore Filter.intake_temperature
 # quick = the one-tap temperatures on the keypad, for heaters. Up to three.
-# The first eight listed get a graph colour, in this order.
+# The first eight listed get a graph color, in this order.
 ${s
   .map(
     x => `
@@ -344,7 +344,7 @@ full_screen: yes              # the Spools card takes the whole screen; closing 
 # macros: LOAD_FILAMENT, UNLOAD_FILAMENT
 # show_while: idle, paused
 
-# Locked macros are greyed out. * matches anything. "allow" wins over "lock".
+# Locked macros are grayed out. * matches anything. "allow" wins over "lock".
 # Everything starts locked while printing, because a macro could move the toolhead. Allow the ones you know are safe.
 [macros]
 lock_while_printing: *

@@ -147,16 +147,68 @@ window.DEMO = (() => {
     archived: !!archived,
     tags: tags.map(uid => ({ uid, format: 'ntag', added: day(40) })),
   }));
+  // A small piece of the catalog Spoolman carries (names and colors from SpoolmanDB, MIT license)
+  const CATALOG = [
+    [
+      'Polymaker',
+      'ABS',
+      140,
+      'PolyLite Black:16161A|PolyLite Blue:003276|PolyLite Dark Grey:474648|PolyLite Dark Purple:292036|PolyLite Galaxy Black:474648|PolyLite Galaxy Dark Grey:474648|PolyLite Galaxy Orange:F57517|PolyLite Galaxy Purple:6545A5|PolyLite Galaxy Teal:2DCCD3|PolyLite Gold:BD6200|PolyLite Green:479161|PolyLite Grey:8C8D93|PolyLite Light Blue:8EDBEB|PolyLite Lime:C4D100|PolyLite Metallic Blue:043371|PolyLite Metallic Green:3D441E|PolyLite Natural:E2E0C9|PolyLite Neon Green:77F0A2|PolyLite Neon Magenta:F6162E|PolyLite Neon Orange:FE602B|PolyLite Neon Yellow:FFC001|PolyLite Orange:F57517|PolyLite Pink:FFA7C4|PolyLite Purple:6545A5|PolyLite Red:F3442B|PolyLite Teal:01ACBA|PolyLite White:F0EBE8|PolyLite Yellow:EDA900',
+    ],
+    [
+      'Sunlu',
+      'ABS',
+      129,
+      'Black:000000|Blue (Klein Blue):1729AB|FR Black:000000|FR Natural:F6F2E8|Green:1DAA27|Grey:75787B|Red:BC2726|White:FFFFFF',
+    ],
+    [
+      'Polymaker',
+      'PLA',
+      140,
+      'PolyLite CosPLA Version A:B1B1B1|PolyLite CosPLA Version B:B1B1B1|PolyLite Aqua Blue:39B9DB|PolyLite Azure Blue:0066D9|PolyLite Beige:C6AD74|PolyLite Black:08090D|PolyLite Blue:003776|PolyLite Brown:55331A|PolyLite Cream:E5C8A2|PolyLite Dark Blue:041B3D|PolyLite Green:06924D|PolyLite Grey:8C9099|PolyLite Jungle Green:446B20|PolyLite LW Black:4C4E56|PolyLite LW Bright Green:D0ED03|PolyLite LW Bright Orange:FA8423|PolyLite LW Bright Red:E81313|PolyLite LW Bright Yellow:FAD61B|PolyLite LW Grey:A2AAAD|PolyLite LW White:E1DCCD|PolyLite LW Wood:D2A273|PolyLite Lemon Yellow:F1D335|PolyLite Lime Green:DEDE00|PolyLite Magenta:F2306E|PolyLite Natural:E8E6D0|PolyLite Olive Green:857C00|PolyLite Orange:F67405|PolyLite Pink:F2306E|PolyLite Polymaker Teal:4CC0C7|PolyLite Purple:6C47B2|PolyLite Red:E72F1D|PolyLite Steel Grey:616469|PolyLite Stone Blue:40719A|PolyLite White:E2DEDB|PolyLite Wine Red:E0191E|PolyLite Yellow:F3B400|Panchroma Dual Camouflage (Dark Green-Brown):5F6244/795A4D|Panchroma Dual Chameleon (Teal-Yellow):61BCC3/F3C432|Panchroma Dual Flamingo (Pink-Red):EAADBD/ED2F2E|Panchroma Dual Foggy Orange (Grey-Orange):8A8C94/F88B17|Panchroma Dual Foggy Purple (Grey-Purple):8A8C94/9572BF|Panchroma Dual Glacier Blue (Ice-Blue):A4D0DF/0163A6',
+    ],
+  ].flatMap(([manufacturer, material, spool_weight, all]) =>
+    all.split('|').map(x => {
+      const [name, hex] = x.split(':'),
+        many = hex.split('/');
+      return {
+        id: `${manufacturer}_${material}_${name}`.toLowerCase().replace(/[^a-z0-9]+/g, ''),
+        manufacturer,
+        name,
+        material,
+        density: material == 'PLA' ? 1.24 : 1.12,
+        weight: 1000,
+        spool_weight,
+        diameter: 1.75,
+        ...(many[1] ? { color_hexes: many, multi_color_direction: 'coaxial' } : { color_hex: hex }),
+      };
+    })
+  );
   let next = null, // AFC's next spool
     active = null; // Moonraker's active spool
   const nope = (status_code, message) => ({ response: null, error: { status_code, message } });
-  const spoolmanCall = (method, path, body) => {
+  const spoolmanCall = (method, path, body, query) => {
     let m;
     const ok = response => ({ response: structuredClone(response), error: null });
     if (method == 'GET' && path == '/v1/spool') return ok(SPOOLS);
     if (method == 'GET' && path == '/v1/filament') return ok(FIL);
     if (method == 'GET' && path == '/v1/vendor') return ok(V);
     if (method == 'GET' && path == '/v1/location') return ok(['Storage', 'Dry box']);
+    if (method == 'GET' && path == '/v1/external/filament/search') {
+      const q = new URLSearchParams(query),
+        o = +q.get('offset');
+      return ok(
+        CATALOG.filter(x =>
+          q
+            .get('query')
+            .toLowerCase()
+            .split(' ')
+            .every(w => `${x.manufacturer} ${x.name} ${x.material}`.toLowerCase().includes(w))
+        ).slice(o, o + +q.get('limit'))
+      );
+    }
+    if ((m = path.match(/^\/v1\/filament\/(\d+)$/)) && method == 'PATCH')
+      return ok(Object.assign(FIL[m[1] - 1], body));
     if (method == 'POST' && path == '/v1/filament') {
       const f = { ...body, id: FIL.length + 1, vendor: V.find(v => v.id == body.vendor_id) };
       FIL.push(f);
@@ -432,7 +484,7 @@ window.DEMO = (() => {
         return { spoolman_connected: true };
       }
       if (m == 'server.spoolman.proxy') {
-        const r = spoolmanCall(p.request_method, p.path, p.body);
+        const r = spoolmanCall(p.request_method, p.path, p.body, p.query);
         if (p.request_method != 'GET') {
           this.log.push(
             `Spoolman ${p.request_method} ${p.path}${p.body ? ' ' + JSON.stringify(p.body) : ''}`
@@ -601,6 +653,8 @@ window.DEMO = (() => {
           },
         });
       }
+      for (const y of g.matchAll(/^SET_COLOR LANE=(\S+) COLOR=(\w{6})/gm))
+        push({ ['AFC_stepper ' + y[1]]: { color: '#' + y[2] } });
       if ((x = g.match(/G1 ([XYZ])(-?[\d.]+)/))) {
         const q = [...st.gcode_move.gcode_position];
         q['XYZ'.indexOf(x[1])] += +x[2];
