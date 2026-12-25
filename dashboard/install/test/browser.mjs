@@ -711,7 +711,14 @@ try {
         );
         await look('fault-stuck-unload');
         await ev(`full=null;expanded.clear();apply('Problem')`);
+        // a busy computer can take longer than 0.7 s to show it
         await sleep(700);
+        for (
+          let i = 0;
+          i < 30 && !(await ev(`$('#alert').innerText`)).includes('back about 420 mm');
+          i++
+        )
+          await sleep(100);
         ok(
           'fault: the message says it when the path is not open',
           (await ev(`$('#alert').innerText`)).includes('back about 420 mm') &&
@@ -2007,7 +2014,7 @@ try {
       );
       ok(
         'spools: and the card says so',
-        /Lane 3 got #2/.test(await ev(`card('spools').textContent`))
+        /Lane 3 is set to #2/.test(await ev(`card('spools').textContent`))
       );
       // a queue set somewhere else (a phone scan) is followed, and a tap that replaces it says so
       await ev(`printer.gcode('SET_NEXT_SPOOL_ID SPOOL_ID=3')`);
@@ -2035,7 +2042,7 @@ try {
       await sleep(400);
       ok(
         'spools: a tap asks before replacing the queue',
-        /#3 is queued already/.test(await ev(`$('#pop').textContent`))
+        /#3 is already queued/.test(await ev(`$('#pop').textContent`))
       );
       await tap('#pop [data-i="0"]');
       await sleep(300);
@@ -2079,7 +2086,7 @@ try {
       await tap(`#scr [data-sp="to3"]`);
       ok(
         'spools: asks if it loads next',
-        /next spool you're loading/.test(await ev(`card('spools').textContent`))
+        /Load this spool next\?/.test(await ev(`card('spools').textContent`))
       );
       await tap(`#scr [data-sp="savenext"]`);
       await sleep(400);
@@ -2134,6 +2141,20 @@ try {
         /Lane 2\s*No spool set/.test(await ev(`card('spools').textContent`))
       );
       await look('spools-lanes');
+      await ev(
+        `SP.sel=SP.spools.find(x=>spLaneOf(x.id)&&(x.tags||[]).length).id;SP.view='spool';draw()`
+      );
+      await sleep(400);
+      const wrapped = `[...document.querySelectorAll('#scr .sp-acts .r button')].filter(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getClientRects().length!=1||r.getBoundingClientRect().width>b.clientWidth-8}).map(b=>b.textContent).join()`;
+      ok(
+        "spools: a spool's four buttons fit on one line each",
+        (await ev(`document.querySelectorAll('#scr .sp-acts .r button').length`)) == 4 &&
+          (await ev(wrapped)) == '',
+        await ev(wrapped)
+      );
+      await look('spools-spool');
+      await ev(`SP.view='home';draw()`);
+      await sleep(400);
       await tap('#scr [data-sp="fill"][data-v="lane2"]');
       await sleep(300);
       ok(
@@ -2286,7 +2307,7 @@ try {
       await sleep(400);
       await tap('#pop [data-i="1"]');
       await sleep(300);
-      ok('spools: says whose tag it is', /It's on spool #5/.test(await text()), await text());
+      ok('spools: says whose tag it is', /Linked to spool #5/.test(await text()), await text());
       await look('spools-tag-taken');
       const n = await ev('SP.spools.length');
       await tap('#scr [data-sp="define"]');
@@ -2535,7 +2556,7 @@ try {
         'colors: the same one again is not made twice',
         (await ev('SP.filaments.length')) == n3 &&
           (await ev(`SP.wiz.fil==${made}.id&&SP.wiz.step==2`)) &&
-          /has it already/.test(await toast()),
+          /Already in Spoolman/.test(await toast()),
         await toast()
       );
       // one from before, named by hand; and one that was given another color since
@@ -2787,7 +2808,10 @@ try {
         await tap(`#scr [data-sp="fil"][data-v="5"]`);
         await tap(`#scr [data-sp="amt"][data-v="500"]`);
         await tap(`#scr [data-sp="to3"]`);
-        ok('one spool: a new spool asks if it goes on now', /putting on now/.test(await txt()));
+        ok(
+          'one spool: a new spool asks if it goes on now',
+          /Use this spool now\?/.test(await txt())
+        );
         await tap(`#scr [data-sp="savenext"]`);
         await sleep(500);
         ok(

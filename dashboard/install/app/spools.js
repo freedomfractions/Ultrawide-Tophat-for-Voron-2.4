@@ -188,7 +188,7 @@ function spWatch() {
   // AFC took the queued spool: say where it went.
   const l = SP.queued && spLaneOf(SP.queued);
   if (l) {
-    spNote(`${laneName(l)} got #${SP.queued}`);
+    spNote(`${laneName(l)} is set to #${SP.queued}`);
     SP.queued = SP.was = null;
     spForgot();
   }
@@ -263,11 +263,11 @@ function spTag(t) {
     spGo('spool');
     if (sp && sp.archived)
       return spAsk(
-        `#${id} is marked used up`,
-        `${spName(sp)} was archived. Reusing its tag on a new spool?`,
+        `#${id} is marked empty`,
+        `${spName(sp)} is archived. Use its tag on a new spool?`,
         [
-          ['Just show it', () => 0],
-          ['Put it on a new spool', () => spGo('newtag'), 'go'],
+          ['Show spool', () => 0],
+          ['Use on new spool', () => spGo('newtag'), 'go'],
         ]
       );
     return spTapUse(id);
@@ -285,8 +285,8 @@ function spTapUse(id) {
     if (!SP.queued) return spQueue(id, true);
     const q = spById(SP.queued);
     return spAsk(
-      `#${SP.queued} is queued already`,
-      `${q ? spName(q) : 'Spool #' + SP.queued} goes into the next lane you load. Load ${name} next instead?`,
+      `#${SP.queued} is already queued`,
+      `${q ? spName(q) : 'Spool #' + SP.queued} is set for the next load. Replace it with ${name}?`,
       [
         [`Keep #${SP.queued}`, () => 0],
         [`Load #${id} next`, () => spQueue(id, true), 'go'],
@@ -298,7 +298,7 @@ function spTapUse(id) {
   const a = spById(SP.active);
   spAsk(
     `The printer is using #${SP.active}`,
-    `${a ? `${spName(a)}, ${spGram(a)} left` : 'Spool #' + SP.active}. Put ${name} on instead?`,
+    `${a ? `${spName(a)}, ${spGram(a)} left` : 'Spool #' + SP.active}. Switch to ${name}?`,
     [
       [`Keep #${SP.active}`, () => 0],
       [`Use #${id}`, () => spUseNow(id, true), 'go'],
@@ -314,7 +314,7 @@ async function spQueue(id, quiet) {
   draw();
   try {
     await printer.rpc('printer.gcode.script', { script: `SET_NEXT_SPOOL_ID SPOOL_ID=${id}` });
-    if (!quiet) spNote(`#${id} goes into the next lane you load`);
+    if (!quiet) spNote(`#${id} is set for the next load`);
   } catch (e) {
     SP.queued = prev;
     fail(e);
@@ -423,8 +423,8 @@ function spUseNow(id, quiet) {
     was = SP.active && spById(SP.active);
   spAsk(
     id ? `Switch to #${id} mid-print?` : 'Clear the spool mid-print?',
-    `The rest of this print's filament will count on ${s ? spName(s) : id ? '#' + id : 'no spool'}` +
-      `${was ? `, not on #${was.id} ${spName(was)}` : ''}. Only if you changed the spool.`,
+    `The rest of this print will be counted on ${s ? spName(s) : id ? '#' + id : 'no spool'}` +
+      `${was ? `, not on #${was.id} ${spName(was)}` : ''}. Continue only if the spool was changed.`,
     [
       ['Cancel', () => 0],
       [id ? `Use #${id}` : 'Clear it', go, 'warn'],
@@ -450,11 +450,11 @@ function spToLane(id, laneId) {
   };
   if (had)
     return spAsk(
-      `${laneName(l)} has #${had.id} in it`,
-      `${spName(had)}, ${spGram(had)} left. AFC will forget it and count ${laneName(l).toLowerCase()} as #${id}. Only if you swapped the spool by hand.`,
+      `${laneName(l)} already has #${had.id}`,
+      `${spName(had)}, ${spGram(had)} left. AFC will replace it with #${id}. Continue only if the spool was swapped by hand.`,
       [
         ['Cancel', () => 0],
-        [`Put #${id} in ${laneName(l).toLowerCase()}`, doIt, 'warn'],
+        [`Set ${laneName(l).toLowerCase()} to #${id}`, doIt, 'warn'],
       ]
     );
   doIt();
@@ -462,7 +462,7 @@ function spToLane(id, laneId) {
 // The spool picked for a lane that had none: tapped in the list, or held to the reader.
 function spPickedFor(laneId, id) {
   const l = spLaneOf(id);
-  if (l) return say(`#${id} is in ${laneName(l).toLowerCase()} already`, 1);
+  if (l) return say(`#${id} is already in ${laneName(l).toLowerCase()}`, 1);
   if (printing() || paused()) return say('Locked while printing', 1);
   spGo('home');
   spToLane(id, laneId);
@@ -499,11 +499,11 @@ async function spLink(id, uid, fmt, again) {
     s && (s.tags || []).length
       ? spAsk(
           `#${id} already has a tag`,
-          `${spName(s)} has tag ${spTagShort(s.tags[0].uid)}. A spool can have one on each side, so both can stay.`,
+          `${spName(s)} has tag ${spTagShort(s.tags[0].uid)}. A spool can have two, one on each side.`,
           [
             ['Cancel', () => 0],
             [
-              'Replace the old one',
+              'Replace old tag',
               async () => {
                 for (const t of s.tags)
                   await sm('DELETE', `/spool/${id}/tag/${encodeURIComponent(t.uid)}`).catch(fail);
@@ -514,23 +514,23 @@ async function spLink(id, uid, fmt, again) {
           ]
         )
       : finish();
-  if (h && h.id == id) return say(`That tag is #${id}'s already`);
+  if (h && h.id == id) return say(`This tag is already linked to #${id}`);
   if (fh)
     return spAsk(
       'This tag belongs to a filament',
-      `Spoolman has it on ${spName({ filament: fh })}, not on one spool. Move it to #${id} ${spName(s)}?`,
+      `In Spoolman it is linked to the filament ${spName({ filament: fh })}, not to a spool. Move it to #${id} ${spName(s)}?`,
       [
         ['Cancel', () => 0],
-        [`Move it to #${id}`, second, 'warn'],
+        [`Move to #${id}`, second, 'warn'],
       ]
     );
   if (h)
     return spAsk(
       `This tag belongs to #${h.id}`,
-      `It is linked to ${spName(h)}${h.archived ? ' (used up)' : `, ${spGram(h)} left`}. Move it to #${id} ${spName(s)}?`,
+      `It is linked to ${spName(h)}${h.archived ? ' (empty)' : `, ${spGram(h)} left`}. Move it to #${id} ${spName(s)}?`,
       [
         ['Cancel', () => 0],
-        [`Move it to #${id}`, second, 'warn'],
+        [`Move to #${id}`, second, 'warn'],
       ]
     );
   second();
@@ -543,25 +543,25 @@ async function spTagOff(uid, spool, filament) {
 }
 function spAskNext(id, head) {
   const l = spLaneOf(id);
-  if (SP.queued == id && spAfc()) return spNote(`${head}. It loads next.`);
+  if (SP.queued == id && spAfc()) return spNote(`${head}. It is set for the next load.`);
   if (spOne() && SP.active != id)
     return spAsk(
       head,
-      `Is ${spName(spById(id))} the spool on the printer now? Then its filament gets counted on it.`,
+      `Use ${spName(spById(id))} now? What prints from here on is counted on it.`,
       [
-        ['No, not now', () => 0],
-        ['Yes, use it now', () => spUseNow(id, true), 'go'],
+        ['Not now', () => 0],
+        ['Use now', () => spUseNow(id, true), 'go'],
       ],
       1
     );
   if (!spAfc()) return spNote(head);
-  if (l) return spNote(`${head}. It's in ${laneName(l).toLowerCase()} already.`);
+  if (l) return spNote(`${head}. It is already in ${laneName(l).toLowerCase()}.`);
   spAsk(
     head,
-    `Is ${spName(spById(id))} the next spool you're loading? Then the next lane you fill gets it, with no second tap.`,
+    `Load ${spName(spById(id))} next? The next lane you load will use it.`,
     [
-      ['No, not now', () => 0],
-      ['Yes, load it next', () => spQueue(id, true), 'go'],
+      ['Not now', () => 0],
+      ['Load next', () => spQueue(id, true), 'go'],
     ],
     1
   );
@@ -571,7 +571,7 @@ function spWeigh(s) {
   spKeypad(
     e != null ? `Weigh #${s.id}: whole spool on the scale` : `#${s.id}: grams of filament left`,
     e != null
-      ? `The empty spool (${Math.round(e)} g) is taken off.`
+      ? `The empty spool (${Math.round(e)} g) is subtracted.`
       : 'The empty spool weight is not in Spoolman.',
     async v => {
       const g = Math.max(0, v - (e || 0));
@@ -592,12 +592,12 @@ function spWeigh(s) {
 }
 function spUsedUp(s) {
   spAsk(
-    `Mark #${s.id} used up?`,
-    `${spName(s)} is archived in Spoolman, with ${spGram(s)} left. Its tag can go on a new spool.`,
+    `Mark #${s.id} empty?`,
+    `${spName(s)} will be archived in Spoolman with ${spGram(s)} left. Its tag can be used again.`,
     [
       ['Cancel', () => 0],
       [
-        'Used up',
+        'Mark empty',
         async () => {
           try {
             await sm('PATCH', `/spool/${s.id}`, {
@@ -689,7 +689,7 @@ function spHeader(name) {
     {
       spool: 'Spool',
       newtag: SP.tag && spHolder(SP.tag.uid) ? 'Tag' : 'New tag',
-      browse: SP.linking ? 'Pick its spool' : name,
+      browse: SP.linking ? 'Select its spool' : name,
       define: 'New spool',
       color: 'Change color',
     }[SP.view] || name;
@@ -732,7 +732,7 @@ function spReaderBox() {
     ? `<div class="sp-reader"><div class="sp-wave">${icon('nfc')}</div><div><b>Hold a spool to the reader</b>` +
         `<div class="dim">${r.port == 'pretend' ? 'Pretend reader: tags come from pretend_tap' : 'On the NFC mark of the tophat'}</div></div></div>`
     : `<div class="sp-reader off"><div class="sp-wave">${icon('nfc')}</div><div><b>${r && r.connected ? 'The NFC board does not answer' : 'Reader not connected'}</b>` +
-        `<div class="dim">Check its ${r && r.connected ? 'wiring' : 'USB cable'}. Spools still work by hand.</div></div></div>`;
+        `<div class="dim">Check its ${r && r.connected ? 'wiring' : 'USB cable'}. Spools can still be set by hand.</div></div></div>`;
 }
 function spNextBox() {
   if (spOne()) {
@@ -745,9 +745,9 @@ function spNextBox() {
   if (!spAfc()) return '';
   const q = SP.queued && spById(SP.queued);
   return q
-    ? `<div class="sp-next">${spArt(q)}<div class="cut" style="flex:1"><small>The next lane you load gets</small>` +
+    ? `<div class="sp-next">${spArt(q)}<div class="cut" style="flex:1"><small>Spool for the next load</small>` +
         `<b class="cut">#${q.id} ${esc(spName(q))}</b></div>${spBtn('unqueue', icon('x'), { cls: 'sp-x' })}</div>`
-    : `<div class="sp-next"><div><small>The next lane you load gets</small><span class="dim">no spool set</span></div></div>`;
+    : `<div class="sp-next"><div><small>Spool for the next load</small><span class="dim">not set</span></div></div>`;
 }
 // Every lane and the spool AFC has for it. One with filament but no spool is easy to miss, and what it prints
 // is not counted on any spool: tapping it asks which one it is.
@@ -780,7 +780,7 @@ function spHomeView() {
 }
 function spSpoolView() {
   const s = spById(SP.sel);
-  if (!s) return '<div class="empty">That spool is not in Spoolman any more</div>';
+  if (!s) return '<div class="empty">This spool is no longer in Spoolman</div>';
   const l = spLaneOf(s.id),
     q = SP.queued == s.id,
     f = spFil(s),
@@ -789,7 +789,7 @@ function spSpoolView() {
     `<div class="sp-name">${esc(spName(s))}</div><div class="sp-meta"><span class="sp-pill">#${s.id}</span>` +
     `<span class="sp-pill">${esc(f.material || '?')}</span>${l ? `<span class="sp-pill inl">In ${esc(laneName(l).toLowerCase())}</span>` : s.location ? `<span class="sp-pill">${esc(s.location)}</span>` : ''}` +
     `${(s.tags || []).map(t => `<span class="sp-pill tg">${icon('nfc')}${esc(spTagShort(t.uid))}</span>`).join('') || '<span class="sp-pill w">No tag</span>'}` +
-    `${s.archived ? '<span class="sp-pill w">Used up</span>' : ''}</div>` +
+    `${s.archived ? '<span class="sp-pill w">Empty</span>' : ''}</div>` +
     `<div class="dim">${[f.settings_extruder_temp && f.settings_extruder_temp + '° nozzle', f.settings_bed_temp && f.settings_bed_temp + '° bed', spLastUse(s)].filter(Boolean).join(' · ')}</div>`;
   const on = spOne() && SP.active == s.id;
   const main = spOther()
@@ -800,20 +800,20 @@ function spSpoolView() {
         : spBtn('use', 'Use this spool', { v: s.id, cls: 'go' })
       : l || q || s.archived
         ? ''
-        : spBtn('queue', 'Load it next', { v: s.id, cls: 'go' });
+        : spBtn('queue', 'Load next', { v: s.id, cls: 'go' });
   const was = q && SP.was && spById(SP.was);
   const banner = q
-    ? `<div class="sp-banner">${icon('ok')}<span class="cut">Goes into the next lane you load` +
+    ? `<div class="sp-banner">${icon('ok')}<span class="cut">Set for the next load` +
       `${SP.was ? `, instead of #${SP.was}${was ? ' ' + esc(spName(was)) : ''}` : ''}</span>${spBtn('undoq', 'Undo')}</div>`
     : on
       ? `<div class="sp-banner">${icon('ok')}<span class="cut">The printer is using this spool` +
         `${SP.wasActive ? `, instead of #${SP.wasActive}${spById(SP.wasActive) ? ' ' + esc(spName(spById(SP.wasActive))) : ''}` : ''}</span>${spBtn('undouse', 'Undo')}</div>`
       : '';
-  const art = `<div class="sp-big">${spArt(s)}<b>${s.remaining_weight == null ? '?' : spLeft(s)} g</b><small class="dim">${s.remaining_weight == null ? 'weigh it to set it' : `of ${Math.round(spFull(s))} g`}</small></div>`;
+  const art = `<div class="sp-big">${spArt(s)}<b>${s.remaining_weight == null ? '?' : spLeft(s)} g</b><small class="dim">${s.remaining_weight == null ? 'weigh to set' : `of ${Math.round(spFull(s))} g`}</small></div>`;
   if (!spBig())
     return `${banner}<div class="sp-one">${art}<div class="col">${head}<div class="r" style="margin-top:auto">${main}${spBtn('more', 'More')}</div></div></div>`;
   const lanesRow = spAfc()
-    ? `<small class="dim">${lock ? 'Locked while printing: AFC would ask Spoolman mid-print' : 'Already in a lane, put there by hand? Tell AFC which:'}</small>` +
+    ? `<small class="dim">${lock ? 'Lanes are locked while printing' : 'Loaded by hand? Set its lane:'}</small>` +
       `<div class="sp-lanes">${lanes()
         .map(x => {
           const o = x.spool_id && spById(x.spool_id);
@@ -827,7 +827,7 @@ function spSpoolView() {
     `${banner}<div class="sp-one">${art}<div class="col">${head}<div class="sp-stats">` +
     `<div><b>${Math.round(s.used_weight || 0)} g</b><small>used</small></div>` +
     `${m ? `<div><b>~${m} m</b><small>of filament</small></div>` : ''}${e != null ? `<div><b>${Math.round(e)} g</b><small>empty spool</small></div>` : ''}</div></div>` +
-    `<div class="col sp-acts">${main}${lanesRow}<div class="r">${spBtn('weigh', 'Weigh it', { v: s.id })}${spBtn('wrong', 'Wrong spool?', { v: s.id, off: !(s.tags || []).length })}${spBtn('recolor', 'Change color', { v: s.id })}${spBtn('usedup', 'Used up', { v: s.id, off: s.archived })}</div></div></div>`
+    `<div class="col sp-acts">${main}${lanesRow}<div class="r">${spBtn('weigh', 'Weigh', { v: s.id })}${spBtn('wrong', 'Wrong spool?', { v: s.id, off: !(s.tags || []).length })}${spBtn('recolor', 'Change color', { v: s.id })}${spBtn('usedup', 'Mark empty', { v: s.id, off: s.archived })}</div></div></div>`
   );
 }
 function spNewTagView() {
@@ -840,18 +840,18 @@ function spNewTagView() {
   const h = spHolder(t.uid),
     err = (t.spoolman || {}).error;
   const says = h
-    ? `It's on spool #${h.id}: <b>${esc(spName(h))}</b>${h.archived ? ' (used up)' : `, ${spGram(h)} left`}. A new spool takes it over.`
+    ? `Linked to spool #${h.id}: <b>${esc(spName(h))}</b>${h.archived ? ' (empty)' : `, ${spGram(h)} left`}. A new spool would take over the tag.`
     : err
       ? `Spoolman could not look it up: ${esc(err)}. Hold it to the reader again.`
       : old
-        ? `It holds an old link for spool #${old.id}: <b>${esc(spName(old))}</b>, ${spGram(old)} left.`
+        ? `Holds an old link to spool #${old.id}: <b>${esc(spName(old))}</b>, ${spGram(old)} left.`
         : d && (d.name || d.material)
-          ? `It says: <b>${esc([d.vendor_name, d.name || d.material].filter(Boolean).join(' '))}</b>${d.weight ? `, ${Math.round(d.weight)} g` : ''}.`
+          ? `Tag data: <b>${esc([d.vendor_name, d.name || d.material].filter(Boolean).join(' '))}</b>${d.weight ? `, ${Math.round(d.weight)} g` : ''}.`
           : fil
-            ? `Spoolman knows it as a filament, not a spool yet.`
+            ? `Linked to a filament in Spoolman, not to a spool.`
             : c.format
-              ? `It holds ${esc(c.format.replace(/_/g, ' '))} data Spoolman doesn't know.`
-              : "Nothing on it, and Spoolman doesn't know it yet.";
+              ? `Holds ${esc(c.format.replace(/_/g, ' '))} data that Spoolman doesn't recognize.`
+              : 'Blank, and not in Spoolman yet.';
   const art = old ? spArt(old) : '<div class="spool sp-art none"></div>';
   return (
     `<div class="sp-one"><div class="sp-big">${art}</div><div class="col"><div class="sp-name">${h ? 'Tag of #' + h.id : 'New tag'}</div>` +
@@ -860,8 +860,8 @@ function spNewTagView() {
     (spBig()
       ? '<small class="dim" style="margin-top:auto">Spoolman links the tag by its serial number: nothing is written to it.</small>'
       : '') +
-    `</div><div class="col sp-acts">${old && !h ? spBtn('linkold', `Link it to #${old.id}`, { cls: 'go' }) : ''}` +
-    `${spBtn('define', 'New spool', { cls: old && !h ? '' : 'go' })}${spBtn('pick', "It's a spool I have")}${spBtn('home', 'Ignore it')}</div></div>`
+    `</div><div class="col sp-acts">${old && !h ? spBtn('linkold', `Link to #${old.id}`, { cls: 'go' }) : ''}` +
+    `${spBtn('define', 'New spool', { cls: old && !h ? '' : 'go' })}${spBtn('pick', 'Existing spool')}${spBtn('home', 'Ignore')}</div></div>`
   );
 }
 function spList(where) {
@@ -907,9 +907,9 @@ function spBrowseView() {
   const list = spList(SP.where);
   return (
     `${SP.linking ? `<div class="sp-banner w"><span>Which spool is tag ${esc(spTagShort(SP.tag && SP.tag.uid))} on?</span></div>` : ''}` +
-    `${SP.lane ? `<div class="sp-banner w"><span>Which spool is in ${esc(laneName(lanes().find(x => x.id == SP.lane) || { id: SP.lane, n: SP.lane }).toLowerCase())}?${SP.reader && SP.reader.connected ? ' Pick it, or hold it to the reader.' : ''}</span></div>` : ''}` +
+    `${SP.lane ? `<div class="sp-banner w"><span>Which spool is in ${esc(laneName(lanes().find(x => x.id == SP.lane) || { id: SP.lane, n: SP.lane }).toLowerCase())}?${SP.reader && SP.reader.connected ? ' Select it, or hold it to the reader.' : ''}</span></div>` : ''}` +
     `<div class="sp-bar">${chip('where', 'all', 'All')}${spAfc() ? chip('where', 'printer', 'In AFC') : ''}${chip('where', 'storage', 'Not loaded')}` +
-    `${chip('where', 'notag', 'No tag')}${chip('where', 'empty', 'Used up')}${mats.length > 1 ? `<i></i>${chip('mat', '', 'Any')}${mats.map(m => chip('mat', m, esc(m))).join('')}` : ''}</div>` +
+    `${chip('where', 'notag', 'No tag')}${chip('where', 'empty', 'Empty')}${mats.length > 1 ? `<i></i>${chip('mat', '', 'Any')}${mats.map(m => chip('mat', m, esc(m))).join('')}` : ''}</div>` +
     `<div class="scroll sp-grid" data-list="spools ${SP.where} ${esc(SP.mat)}">${SP.linking || SP.lane ? '' : `<button class="sp-tile new" data-sp="define">${icon('plus')}<b>New spool</b></button>`}` +
     `${list.map(spTile).join('') || '<div class="dim" style="padding:16px">No spools here</div>'}</div>`
   );
@@ -918,7 +918,7 @@ function spBrowseView() {
 // ---------- defining a spool: 1 filament, 2 how much, 3 tag, 4 save
 function spDefineView() {
   const w = SP.wiz || (SP.wiz = { step: 1 }),
-    steps = ['Filament', 'How much', 'Tag', 'Save'];
+    steps = ['Filament', 'Amount', 'Tag', 'Save'];
   const rail = `<div class="sp-steps">${steps
     .map(
       (n, i) =>
@@ -968,7 +968,7 @@ function spDefineView() {
     const [nozzle, bed] = spTemps(w);
     body = colorPage(
       w.col,
-      spBtn('savefil', `Next: how much${w.col.hex ? ` (${nozzle}° / ${bed}°)` : ''}`, {
+      spBtn('savefil', `Next: amount${w.col.hex ? ` (${nozzle}° / ${bed}°)` : ''}`, {
         cls: 'go',
         off: !w.col.hex,
       })
@@ -980,11 +980,11 @@ function spDefineView() {
       [750, '750 g'],
       [500, '500 g'],
       [250, '250 g'],
-      ['w', w.weighed ? `${w.weighed} g` : 'Weigh it', w.weighed ? 'weighed' : 'on a scale'],
+      ['w', w.weighed ? `${w.weighed} g` : 'Weigh', w.weighed ? 'weighed' : 'on a scale'],
     ];
     const locs = SP.locations.filter(x => !/\blane\s*\d+$/i.test(x)).slice(0, 4);
     body =
-      `<small class="dim">${esc(spName({ filament: f }))}: how much is on it?</small><div class="sp-amt">${amt
+      `<small class="dim">${esc(spName({ filament: f }))}: amount on the spool</small><div class="sp-amt">${amt
         .map(
           ([v, l, s]) =>
             `<button class="${w.amt == v ? 'on' : ''}" data-sp="amt" data-v="${v}">${l}<small>${s || '&nbsp;'}</small></button>`
@@ -993,10 +993,10 @@ function spDefineView() {
       (w.amt == 'w' && e == null
         ? '<small class="dim">The empty spool weight is not in Spoolman, so enter the filament only.</small>'
         : '') +
-      `<small class="dim">Where does it go?</small><div class="sp-bar">${['', ...locs]
+      `<small class="dim">Storage location</small><div class="sp-bar">${['', ...locs]
         .map(
           x =>
-            `<button class="sp-chip ${(w.loc || '') == x ? 'on' : ''}" data-sp="loc" data-v="${esc(x)}">${x ? esc(x) : 'Nowhere set'}</button>`
+            `<button class="sp-chip ${(w.loc || '') == x ? 'on' : ''}" data-sp="loc" data-v="${esc(x)}">${x ? esc(x) : 'Not set'}</button>`
         )
         .join(
           ''
@@ -1005,7 +1005,7 @@ function spDefineView() {
     body =
       `<div class="sp-reader" style="flex:1"><div class="sp-wave">${icon('nfc')}</div><div><b>Hold this spool's tag to the reader</b>` +
       `<div class="dim">Or stick a new tag on it first. Spoolman links the tag by its serial number.</div></div></div>` +
-      `<div class="r">${spBtn('notag', 'No tag for now')}</div>`;
+      `<div class="r">${spBtn('notag', 'No tag')}</div>`;
   } else {
     const g = spGrams(w, f),
       dup = SP.spools.find(
@@ -1021,12 +1021,12 @@ function spDefineView() {
       `<div class="sp-next">${spArt(fake)}<div style="flex:1"><b style="font-size:19px">${esc(spName(fake))}</b>` +
       `<div class="dim">${[f.material, g + ' g', w.loc, w.uid ? 'tag ' + spTagShort(w.uid) + (w.move ? ` (from #${w.move})` : '') : 'no tag'].filter(Boolean).map(esc).join(' · ')}</div></div></div>` +
       (dup && !w.dupOk
-        ? `<div class="sp-banner w">${icon('warn')}<span><b>#${dup.id} looks the same:</b> same filament, full, never used, no tag. The same roll?</span>` +
-          `${spBtn('usedup2', `Yes, use #${dup.id}`, { v: dup.id })}${spBtn('dupok', 'No, another')}</div>`
+        ? `<div class="sp-banner w">${icon('warn')}<span><b>#${dup.id} looks the same:</b> same filament, full, never used, no tag. Is it the same spool?</span>` +
+          `${spBtn('usedup2', `Use #${dup.id}`, { v: dup.id })}${spBtn('dupok', 'Different spool')}</div>`
         : '') +
-      `<b style="margin-top:auto;font-size:17px">${spAfc() ? "Is this the next spool you're loading?" : spOne() ? "Is this the spool you're putting on now?" : '&nbsp;'}</b><div class="r">` +
+      `<b style="margin-top:auto;font-size:17px">${spAfc() ? 'Load this spool next?' : spOne() ? 'Use this spool now?' : '&nbsp;'}</b><div class="r">` +
       (spAfc() || spOne()
-        ? `${spBtn('save', 'No, just save it', { off: dup && !w.dupOk })}${spBtn('savenext', spAfc() ? 'Yes: save, and load it next' : 'Yes: save, and use it now', { cls: 'go', off: dup && !w.dupOk })}`
+        ? `${spBtn('save', 'Save only', { off: dup && !w.dupOk })}${spBtn('savenext', spAfc() ? 'Save and load next' : 'Save and use now', { cls: 'go', off: dup && !w.dupOk })}`
         : spBtn('save', 'Save the spool', { cls: 'go', off: dup && !w.dupOk })) +
       `</div>`;
   }
@@ -1080,7 +1080,7 @@ async function spSaveFilament() {
         settings_bed_temp: bed,
         ...(cat.id ? { external_id: cat.id } : {}),
       }));
-    if (have) say(`Spoolman has it already: ${spName({ filament: f })}`);
+    if (have) say(`Already in Spoolman: ${spName({ filament: f })}`);
     else SP.filaments.push(f);
     Object.assign(w, { fil: f.id, step: 2 });
   } catch (e) {
@@ -1095,7 +1095,7 @@ function spColorView() {
   const c = SP.col,
     s = c && spById(c.spool),
     f = spFil(s);
-  if (!s) return '<div class="empty">That spool is not in Spoolman any more</div>';
+  if (!s) return '<div class="empty">This spool is no longer in Spoolman</div>';
   const others = SP.spools.filter(x => spFil(x).id == f.id && x.id != s.id && !x.archived),
     ln = lanes().filter(l => spFil(spById(l.spool_id)).id == f.id),
     { name, changed, renamed } = spColorNew(c, f);
@@ -1331,7 +1331,7 @@ function spoolsTap(d) {
         e = f.spool_weight ?? spVen(f).empty_spool_weight;
       spKeypad(
         e != null ? 'Whole spool on the scale' : 'Grams of filament',
-        e != null ? `The empty spool (${Math.round(e)} g) is taken off.` : '',
+        e != null ? `The empty spool (${Math.round(e)} g) is subtracted.` : '',
         g => {
           w.weighed = g;
           draw();

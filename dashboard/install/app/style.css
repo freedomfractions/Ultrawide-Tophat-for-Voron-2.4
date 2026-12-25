@@ -2326,7 +2326,12 @@ svg {
   background: #12171a;
 }
 .sp-acts {
-  flex: 0 0 330px;
+  flex: 0 0 clamp(330px, 37%, 480px);
+}
+/* four labels of different lengths: each gets the room it needs */
+.sp-acts .r > button {
+  flex: 1 1 auto;
+  padding: 0 8px;
 }
 .sp-lanes {
   display: grid;

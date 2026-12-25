@@ -180,10 +180,10 @@ It opens full screen, by itself. Closing it, or tapping another card's button, b
 The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) through Moonraker, so it needs a `[spoolman]` section in moonraker.conf and nothing else. Spoolman 0.27 or newer also links NFC tags to spools.
 
 - **Your lanes** (with AFC), at the top: each lane and its spool. A lane with filament but **No spool set** stands out, because what it prints isn't counted on any spool. Tap it and pick the spool, or hold the spool to the reader. AFC forgets a lane's spool when you eject it, unless `remember_spool` is on in AFC.
-- **All spools:** filter by what is in AFC, not loaded, without a tag, used up, or by material. Tap one to open it.
-- **A spool:** what is left, and with AFC, **Load it next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you put in by hand), **Weigh it** (the empty spool is taken off), **Wrong spool?** (moves its tag to another spool), [**Change color**](#picking-a-color) and **Used up**.
-- **New spool:** pick the filament or make one (brand, material, [color](#picking-a-color)), say how much is on it (full, 750, 500, 250 g, or weigh it), where it goes, and tap its tag. The last step asks whether it is the next spool you're loading, so a new spool goes straight into AFC with no second tap.
-- **With one spool on the printer** (no AFC), the same works with Moonraker's active spool, which Spoolman counts the filament on. Tapping a spool, or **Use this spool**, makes it the active one, with **Undo** back to the one before. The home view shows which spool the printer is using, and a new spool asks *Is this the spool you're putting on now?*. During a print it asks first, because the rest of the print would count on the new spool.
+- **All spools:** filter by what is in AFC, not loaded, without a tag, empty, or by material. Tap one to open it.
+- **A spool:** what is left, and with AFC, **Load next**: the next lane you fill gets this spool, so you don't have to set it by hand. A green bar says so, with **Undo**. If another spool was queued (by an earlier tap, a phone scan or a macro), the bar names it, and Undo puts it back. Expanded, it also has the lanes (for a spool you loaded by hand), **Weigh** (the empty spool is subtracted), **Wrong spool?** (moves its tag to another spool), [**Change color**](#picking-a-color) and **Mark empty**.
+- **New spool:** pick the filament or make one (brand, material, [color](#picking-a-color)), set the amount (full, 750, 500, 250 g, or weigh it) and the storage location, and tap its tag. The last step asks whether to load it next, so a new spool goes straight into AFC with no second tap.
+- **With one spool on the printer** (no AFC), the same works with Moonraker's active spool, which Spoolman counts the filament on. Tapping a spool, or **Use this spool**, makes it the active one, with **Undo** back to the one before. The home view shows which spool the printer is using, and a new spool asks *Use this spool now?*. During a print it asks first, because the rest of the print would count on the new spool.
 - **With another filament changer** (Happy Hare), the card leaves the active spool alone: set the spool in the changer.
 
 ### Picking a color
@@ -199,7 +199,7 @@ The Spools card works with [Spoolman](https://github.com/Donkie/Spoolman) throug
 With the tophat's [NFC reader](../../nfc/README.md) and its service, hold a spool's tag to the reader:
 
 - **A spool Spoolman knows** opens. With AFC it becomes the next spool loaded; tapping a spool that is already in a lane only shows it. With one spool on the printer it becomes the active spool. If another spool is queued, or in use, the card asks before it replaces it.
-- **A tag Spoolman doesn't know** offers **New spool**, **It's a spool I have** (pick it from the list), and **Link it** when the tag holds an old link to a spool. Spoolman links the tag by its serial number; nothing is written to it.
+- **A tag Spoolman doesn't know** offers **New spool**, **Existing spool** (pick it from the list), and **Link to #** when the tag holds an old link to a spool. Spoolman links the tag by its serial number; nothing is written to it.
 
 Before it changes anything, the card asks when:
 
@@ -207,10 +207,10 @@ Before it changes anything, the card asks when:
 |---|---|
 | The tag belongs to another spool | It names that spool and asks before moving the tag |
 | The spool has a tag already | Keep both (one on each side) or replace it |
-| The lane has another spool in it | It names that spool, and that AFC will forget it |
-| The tag is on a used-up spool | Show it, or put the tag on a new spool |
+| The lane has another spool in it | It names that spool, and that AFC will replace it |
+| The tag is on an empty spool | Show it, or put the tag on a new spool |
 | A tap would replace the queued spool, or the one in use | It names that spool: keep it, or use the new one |
-| A new spool looks like one you have | Same filament, full, never used, no tag: is it the same roll? |
+| A new spool looks like one you have | Same filament, full, never used, no tag: is it the same spool? |
 
 AFC doesn't report its next spool, so the card follows what AFC answers each time it is set, from the screen or anywhere else. After a restart of the screen it reads AFC's last answer back from Moonraker's console history. That history is gone after Moonraker restarts or the Pi reboots, and a Klipper restart makes AFC forget the spool: then it shows as not set.
 
