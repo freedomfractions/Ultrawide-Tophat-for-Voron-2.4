@@ -8,7 +8,7 @@ The firmware does not decide what a tag means. It sends the tag's NDEF message a
 
 ## Flash it
 
-`tophat-nfc-firmware-0.1.0.bin` in the [v1.1.0 release](https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/tag/v1.1.0) is ready to flash, with nothing to build. Do it before the reader goes into the tray, where it covers the XIAO's buttons.
+`tophat-nfc-firmware-0.1.1.bin` in the [v1.1.1 release](https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/tag/v1.1.1) is ready to flash, with nothing to build. Do it before the reader goes into the tray, where it covers the XIAO's buttons.
 
 1. Plug the XIAO into a computer. If it doesn't show up, hold BOOT while plugging it in.
 2. Open [Espressif's web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge, press **Connect** and pick the XIAO.
@@ -20,8 +20,8 @@ Or from the printer's Pi, over the reader's own USB cable, while nothing is prin
 ```bash
 sudo systemctl stop tophat-nfc      # only if the reader's service is already installed
 python3 -m venv ~/esptool && ~/esptool/bin/pip install esptool
-curl -LO https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/download/v1.1.0/tophat-nfc-firmware-0.1.0.bin
-~/esptool/bin/python -m esptool --chip esp32s3 --port /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_* write_flash 0x0 tophat-nfc-firmware-0.1.0.bin
+curl -LO https://github.com/freedomfractions/Ultrawide-Tophat-for-Voron-2.4/releases/download/v1.1.1/tophat-nfc-firmware-0.1.1.bin
+~/esptool/bin/python -m esptool --chip esp32s3 --port /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_* write_flash 0x0 tophat-nfc-firmware-0.1.1.bin
 sudo systemctl start tophat-nfc
 ```
 
@@ -57,7 +57,7 @@ USB shows up as a serial port (`/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_
 
 | Message | When |
 |---|---|
-| `{"event":"hello","device":"tophat-nfc","firmware":"0.1.0","reader":true,"reader_firmware":"3.6"}` | At start-up, in answer to `hello`, and every 5 s while no PN5180 answers (`"reader":false`) |
+| `{"event":"hello","device":"tophat-nfc","firmware":"0.1.1","reader":true,"reader_firmware":"3.6"}` | At start-up, in answer to `hello`, and every 5 s while no PN5180 answers (`"reader":false`) |
 | `{"event":"tag","uid":"04A1B2C3D4E5F6","tech":"nfc-a","type":"ntag215","size":540,"agc":312,"ndef_status":"ok","ndef":"D1014F55..."}` | A tag arrived. `ndef` is the whole NDEF message in hex, or `null` |
 | `{"event":"gone","uid":"04A1B2C3D4E5F6"}` | That tag was taken away (missing for 3 passes, about half a second) |
 | `{"event":"several","count":2}` | The number of tags in the field changed while more than one was there |

@@ -63,7 +63,7 @@ They arrive as `notify_agent_event`, with `{"agent": "tophat-nfc", "event": ...,
 
 | Event | Data |
 |---|---|
-| `reader` | `{"connected": true, "port": "...", "firmware": "0.1.0", "reader": true, "reader_firmware": "3.6"}` |
+| `reader` | `{"connected": true, "port": "...", "firmware": "0.1.1", "reader": true, "reader_firmware": "3.6"}` |
 | `tag` | See below |
 | `gone` | `{"uid": "..."}`: the tag was taken away |
 | `several` | `{"count": 2}`: more than one tag against the reader |
