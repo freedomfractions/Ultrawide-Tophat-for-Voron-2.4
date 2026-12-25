@@ -26,7 +26,7 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 | Item | 350 | 300 |
 |---|---|---|
-| Printed parts ([Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24)) | 26 | 28 |
+| Printed parts ([Printables](https://www.printables.com/model/1966397-ultrawide-tophat-for-voron-24)) | 28 | 26 |
 
 ### Display and cables
 
@@ -42,8 +42,8 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 | Item | Qty | Used for |
 |---|---|---|
-| M3 heat-set insert (Voron standard, M3x5x4) | 20 | 9 joints, 8 glass clips, 3 hood |
-| M3 x 8 socket head cap screw | 45 | 20 into the inserts, 25 into the T-nuts |
+| M3 heat-set insert (Voron standard, M3x5x4) | 28 (300: 20) | 9 joints, 8 glass clips, 3 hood, and 8 for the 350's wall covers |
+| M3 x 8 socket head cap screw | 53 (300: 45) | One per insert, and 25 into the T-nuts |
 | M3 hammer-head T-nut (2020) | 25 | Holds the ring to the inside slot of the top extrusions |
 | M2.5 x 6 socket head cap screw | 4 | Display board to Screen Frame |
 | M2 x 10 countersunk self-tapping screw | 8 | Bezel to Screen Frame (head 4.2 mm or smaller) |
@@ -59,14 +59,13 @@ Counts are the same for both sizes unless a column says otherwise. The size guid
 
 ### Optional: NFC spool reader (350 only)
 
-Hold a spool against the right wall, and the dashboard opens it from Spoolman and queues it for the next lane you load. It swaps one printed Profile for one with a reader in it. The parts, wiring and steps are in [nfc/README.md](nfc/README.md).
+Hold a spool against the right wall, and the dashboard opens it from Spoolman and queues it for the next lane you load. The 350's side walls have a recess for it, closed with a blank cover until you want the reader. The parts, wiring and steps are in [nfc/README.md](nfc/README.md).
 
 | Item | Qty | Notes |
 |---|---|---|
 | PN5180 NFC module (SPI) | 1 | |
 | Seeed XIAO ESP32-S3 | 1 | |
 | Thin USB-C cable | 1 | To the board, or to the USB hub on it |
-| M3 heat-set insert (M3x5x4) and M3 x 8 screw | 4 of each | The cover. On top of the counts above |
 
 ## The dashboard
 
@@ -114,7 +113,7 @@ The STEP assemblies for both sizes are on [Printables](https://www.printables.co
 
 - **Based on** the official [Voron 2.4 r2](https://github.com/VoronDesign/Voron-2) 250 top-section CAD by Voron Design, stretched to the 350 and 300 sizes.
 - **License:** GPL-3.0, the same as the Voron 2, because this is a derivative. See [LICENSE](LICENSE).
-- **NFC reader:** it is not in the STEP assemblies. Its wall, cover and tray have their own STEP files next to them.
+- **NFC reader:** it is not in the STEP assemblies. Its wall, covers and tray have their own STEP files next to them.
 - **Display:** the STEP files leave out the display itself. Waveshare offers its own 3D model of the 11.9" HDMI LCD if you want it for reference.
 - **Unofficial:** a community project, not made or endorsed by Voron Design.
 - **Disclaimer:** the dashboard software was totally vibe-coded with Claude Opus.

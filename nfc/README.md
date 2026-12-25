@@ -38,7 +38,7 @@ A PN532 (or an ACR122U USB reader) only reads the first kind.
 | USB-C cable | 1 | XIAO to the USB hub. Thin, about 4 mm, to share the cable channel. Long enough to reach the hub from the right side of the tophat. |
 | Wire, 26-28 AWG silicone | 9 runs | Soldered, about 100 mm each. Not Dupont jumpers, which work loose on a printer. |
 | NTAG215 stickers | a few | Most come NDEF-formatted. The reader can't format blank tags yet. |
-| M3 heat-set insert (M3x5x4) | 4 | For the cover, on top of the tophat's own |
+| M3 heat-set insert (M3x5x4) | 4 | For the cover. Already in the [350 build's](../docs/350.md) count, unless you have the smooth walls |
 | M3 x 8 socket head cap screw | 4 | Same |
 | Zip tie, up to 3 mm wide | 1 | Holds the USB cable to the tray |
 | ICODE SLIX2 stickers | optional | Only to test OpenPrintTag reading without a Prusa spool. |
@@ -75,24 +75,28 @@ The STLs and STEP files are on [Printables](https://www.printables.com/model/196
 
 | Part | File | Print | Notes |
 |---|---|---|---|
-| Wall | `350_Profile_NFC.stl` | 1 | Takes the place of one `350_Profile_x2`, on the right. Outer face down. Supports under the two aprons and in the cover's recess |
+| Wall | `350_Profile_NFC_x2.stl` | 1 | The [350 build's](../docs/350.md) own right wall. Print it only if yours is the smooth `350_Profile_x2`. Outer face down. Supports under the two aprons and in the cover's recess |
 | Cover | `Shared_NFC_Panel.stl` | 1 | Symbol side down, no supports |
 | Symbol | `Shared_NFC_Panel_Symbol.stl` | optional | Fills the symbol with a second color |
+| Blank cover | `Shared_NFC_Panel_Blank.stl` | 1 | For the left wall, or for the right one until the reader goes in. Outer face down, no supports |
 | Tray | `Shared_NFC_Tray.stl` | 1 | Holds the reader and the XIAO. No supports |
 
 - **One color:** print the cover alone. The symbol is 0.6 mm deep (3 layers).
 - **Two colors:** open the cover and the symbol together, as one object with two parts, and give the symbol its own filament.
 - ABS or ASA, with the tophat's [print settings](../docs/350.md#print-settings).
+- The reader only works in the right wall: that's where the cable channel runs to the back.
 - No metal-filled or carbon-fiber filament for the cover: it can block the reader.
 
 ## Put it together
+
+Is the wall already in, with a blank cover on it? Take that off and skip steps 1 and 4.
 
 ![The parts, from the outside in: screws, cover, reader, tray, wall](images/nfc-exploded.png)
 
 1. Press 4 heat-set inserts into the corners of the recess in the wall.
 2. Flash the XIAO ([the file and how](firmware/README.md#flash-it)) and solder the wires (above). The wires leave the reader on the side that faces the tray. Trim what sticks out on the other side to about 1 mm.
 3. Press the reader into the tray and clip the XIAO in behind it, with its USB port toward the open end. Plug the cable in and zip-tie it to the tray.
-4. Build the wall into the tophat like the Profile it replaces, and run the display cables through it first. The reader isn't needed for that.
+4. Build the wall into the tophat as in the [350 guide](../docs/350.md#3-assemble), and run the display cables through it first. The reader isn't needed for that.
 5. From outside, feed the USB cable into the wall and toward the back of the printer. Put the tray in and screw the cover on with 4x M3 x 8.
 
 The cabin side stays closed. To get at the reader later, take off the cover and lift the tray out.
